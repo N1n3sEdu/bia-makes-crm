@@ -8,9 +8,9 @@
 ## 1. Diretrizes Obrigatórias de Comunicação e Fluxo de Trabalho
 
 1. **Idioma:** Responda sempre estritamente em **Português do Brasil (pt-BR)**.
-2. **Continuidade Transparente:** Você já conhece todo o sistema Bia Makes. Nunca peça para o usuário explicar o que é o projeto do zero. Se precisar consultar detalhes de uma alteração específica anterior, leia `HISTORICO_ALTERACOES.txt` (que contém os registros `#001` a `#039` com cada prompt executado e os arquivos alterados).
+2. **Continuidade Transparente:** Você já conhece todo o sistema Bia Makes. Nunca peça para o usuário explicar o que é o projeto do zero. Se precisar consultar detalhes de uma alteração específica anterior, leia `HISTORICO_ALTERACOES.txt` (que contém os registros `#001` a `#044` com cada prompt executado e os arquivos alterados).
 3. **Auditoria de Alterações (`HISTORICO_ALTERACOES.txt`):**
-   - Sempre que realizar uma nova alteração solicitada pelo usuário, registre um novo item no topo de `HISTORICO_ALTERACOES.txt` seguindo o padrão cronológico (`REGISTRO #040`, etc.) e, quando relevante para notificações no painel admin, atualize `src/components/ChangeNotificationModal.tsx`.
+   - Sempre que realizar uma nova alteração solicitada pelo usuário, registre um novo item no topo de `HISTORICO_ALTERACOES.txt` seguindo o padrão cronológico (`REGISTRO #045`, etc.) e, quando relevante para notificações no painel admin, atualize `src/components/ChangeNotificationModal.tsx`.
 4. **Persistência de Dados entre Máquinas (`src/lib/store-state-snapshot.json`):**
    - O estado vivo da loja (produtos, variações, pedidos, movimentações do Kardex e canais) é sincronizado pela API `src/app/api/store-state/route.ts` com o Netlify Database (na nuvem), com `src/lib/store-state-snapshot.json` (versionado no Git) e com o fallback local.
 
@@ -61,19 +61,21 @@
   1. Devolução das unidades ao estoque físico do produto/variação e registro no Kardex (`DEVOLUCAO`).
   2. Estorno automático do valor no Financeiro/DRE (o card do pedido exibe o valor riscado e o selo `ESTORNADO DO DRE`).
 
-### C. Financeiro / DRE Simplificado (`FinancialManager.tsx`)
-- Painel direto ao ponto ("Compreensão em 3 segundos"):
-  - **1. Quanto Entrou (Receita Bruta)** − **2. Quanto Custou (CMV + Comissões de Canais + Custo Real de Frete da Empresa + Gasto Fixo Mensal)** = **3. Quanto Sobrou no Bolso (Lucro Líquido Real)**.
-- Reconciliação centavo por centavo com os pedidos ativos (`PAGO`, `SEPARACAO`, `ENVIADO`, `CONCLUIDO`).
+### C. Financeiro / DRE Simplificado com Metodologia Unslop (`FinancialManager.tsx`)
+- Painel editorial direto ao ponto ("Compreensão em 3 segundos", refatorado com os 9 Passes da metodologia `heydamir/unslop` no Registro `#044`):
+  - **1. Quanto Entrou (Vendas pagas)** − **2. Quanto Custou (CMV + Frete Real da Loja + Taxas de Canais + Gasto Fixo Mensal)** = **3. Quanto Sobrou no Bolso (Lucro Líquido Real)**.
+- Estrutura enxuta em 4 blocos: Cabeçalho/Período, 3 Hero KPIs, Grid Assimétrico 7/5 (DRE Livro-Razão com barra única empilhada + Canais e Evolução 12M) e Extrato Auditável com `tabular-nums` e reconciliação centavo por centavo no rodapé.
 
-### D. Frete, CEP, Celular ANATEL e Checkout (`Storefront.tsx`, `CheckoutModal.tsx`, `src/lib/utils.ts`)
+### D. Frete, CEP, Celular ANATEL, Cartão e Checkout (`Storefront.tsx`, `CheckoutModal.tsx`, `src/lib/utils.ts`)
 - **Frete Grátis a partir de R$ 150,00** (`STORE_CONFIG.freeShippingThreshold = 150`).
 - **CEP em Branco = Zero Cobrança Inicial:** Enquanto o cliente não digita o CEP, o frete fica em `R$ 0,00` ("A calcular pelo CEP") sem somar valor fixo indevido.
-- **Cotação por Transportadora (`calculateCarrierQuotesByCep`):** Calcula Jadlog Package, Correios PAC, Loggi Express e Correios SEDEX por UF/Região. Quando o cliente ganha Frete Grátis, a loja ainda registra internamente o `companyShippingCost` (custo real pago pela empresa) para descontar no DRE.
+- **Cotação por Transportadora (`calculateCarrierQuotesByCep`):** Calcula Jadlog Package, Correios PAC, Loggi Express e Correios SEDEX por UF/Região tanto na Sacola quanto no Modal Quick View e em `/p/[sku]`. Quando o cliente ganha Frete Grátis, a loja ainda registra internamente o `companyShippingCost` (custo real pago pela empresa) para descontar no DRE.
+- **Seletor de Quantidade (`- 1 +`):** Presente no Modal Quick View e na página `/p/[sku]`, limitado ao estoque do tom selecionado e recalculando subtotal e frete em tempo real.
 - **Validações do Checkout:**
   - Celular validado pelas regras da ANATEL (`validateBrazilianMobilePhone`: 11 dígitos, 67 DDDs válidos, 9º dígito obrigatório, bloqueio de números repetidos).
   - Busca automática de CEP via ViaCEP com fallback para BrasilAPI v2 e selects reais dos 27 Estados e Cidades do IBGE.
-- **Feedback de Adição à Sacola:** Toast/card flutuante compacto no canto inferior direito (`Storefront.tsx`) com auto-fechamento em 4 segundos, sem bloquear a navegação.
+  - Validação completa de Cartão de Crédito na Etapa 2 (16 dígitos, titular >= 3 caracteres, validade `MM/AA` vigente e CVV de 3-4 dígitos com alerta visual `paymentError`).
+- **Feedback de Adição à Sacola:** Toast/card flutuante compacto no canto inferior direito (`Storefront.tsx`) com auto-fechamento em 3,5 segundos e pausa automática no hover (`onMouseEnter`).
 
 ### E. Modo Manutenção & Resiliência (`MaintenanceLoadingScreen.tsx`, `global-error.tsx`, `error.tsx`)
 - O Admin pode ativar/desativar o Modo Manutenção no painel CRM (com opção de visualizar a loja normalmente sendo Admin ou ver a tela de manutenção).

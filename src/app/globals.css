@@ -21,6 +21,21 @@
     font-family: var(--font-outfit), var(--font-montserrat), 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
     letter-spacing: -0.02em;
   }
+
+  /* Unslop Pass 5: Tabular lining figures for all numeric tables, inputs and KPIs */
+  table, td, th, input[type="number"], .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Unslop Pass 9: Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Custom delicate scrollbar */

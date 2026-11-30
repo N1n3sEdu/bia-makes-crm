@@ -50,6 +50,34 @@ export const hasVariations = (category: ProductCategory): boolean => {
   return !CATEGORIES_WITHOUT_VARIATIONS.includes(category);
 };
 
+/**
+ * Calcula o 13º dígito verificador GTIN-13 oficial a partir de 12 dígitos
+ */
+export function computeEan13CheckDigit(twelveDigits: string): string {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const digit = parseInt(twelveDigits[i], 10) || 0;
+    sum += i % 2 === 0 ? digit : digit * 3;
+  }
+  const check = (10 - (sum % 10)) % 10;
+  return String(check);
+}
+
+export function generateValidEan13(): string {
+  const randomNine = String(Math.floor(100000000 + Math.random() * 900000000));
+  const base12 = `789${randomNine}`.slice(0, 12);
+  return `${base12}${computeEan13CheckDigit(base12)}`;
+}
+
+export function ensureValidEan13(rawEan: string): string {
+  const digits = (rawEan || "").replace(/\D/g, "");
+  if (digits.length < 12) {
+    return generateValidEan13();
+  }
+  const base12 = digits.slice(0, 12);
+  return `${base12}${computeEan13CheckDigit(base12)}`;
+}
+
 export function ProductsManager({
   products,
   onAddProduct,
@@ -81,22 +109,38 @@ export function ProductsManager({
   const [formImageUrl, setFormImageUrl] = useState("/logo.jpg");
   const [selectedFileName, setSelectedFileName] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [formSecondImageUrl, setFormSecondImageUrl] = useState<string>("");
+  const [selectedSecondFileName, setSelectedSecondFileName] = useState<string>("");
+  const secondFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [formTagsInput, setFormTagsInput] = useState<string>("Cruelty-Free, Vegano, Dermatologicamente Testado");
   const [formVariations, setFormVariations] = useState<ProductVariation[]>([
     { id: "var-1", name: "Cor Padrão", colorHex: "#EED7C5", sku: "SKU-VAR-1", stock: 50 }
   ]);
 
-  // Handle opening an image file directly from the user's computer
-  const handleImageFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Sincroniza automaticamente o Estoque Físico Central com a soma exata das variações quando a categoria possui variações
+  const variationsStockSum = formVariations.reduce(
+    (acc, v) => acc + Math.max(0, Number(v.stock) || 0),
+    0
+  );
 
-    setSelectedFileName(file.name);
+  useEffect(() => {
+    if (hasVariations(formCategory)) {
+      setFormPhysicalStock(variationsStockSum);
+    }
+  }, [formCategory, variationsStockSum]);
+
+  // Otimiza e comprime arquivo de imagem selecionado do computador
+  const processImageFile = (
+    file: File,
+    onName: (name: string) => void,
+    onResult: (dataUrl: string) => void
+  ) => {
+    onName(file.name);
     const reader = new FileReader();
     reader.onload = (event) => {
       const dataUrl = event.target?.result as string;
       if (!dataUrl) return;
 
-      // Optimize image dimensions for fast rendering and localStorage persistence
       const img = new window.Image();
       img.onload = () => {
         const maxDim = 900;
@@ -120,17 +164,31 @@ export function ProductsManager({
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
           const compressed = canvas.toDataURL("image/jpeg", 0.85);
-          setFormImageUrl(compressed);
+          onResult(compressed);
         } else {
-          setFormImageUrl(dataUrl);
+          onResult(dataUrl);
         }
       };
       img.onerror = () => {
-        setFormImageUrl(dataUrl);
+        onResult(dataUrl);
       };
       img.src = dataUrl;
     };
     reader.readAsDataURL(file);
+  };
+
+  // Handle opening primary image file directly from the user's computer
+  const handleImageFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    processImageFile(file, setSelectedFileName, setFormImageUrl);
+  };
+
+  // Handle opening 2nd optional image (Textura / Swatch on hover)
+  const handleSecondImageFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    processImageFile(file, setSelectedSecondFileName, setFormSecondImageUrl);
   };
 
   // Social & Marketplace Links Form State
@@ -139,6 +197,7 @@ export function ProductsManager({
   const [formMercadoLivreUrl, setFormMercadoLivreUrl] = useState("https://mercadolivre.com.br");
   const [formTiktokUrl, setFormTiktokUrl] = useState("https://tiktok.com/@biamakeoficial_");
   const [formAmazonUrl, setFormAmazonUrl] = useState("");
+  const [formSheinUrl, setFormSheinUrl] = useState("");
   const [formEmbedStockAndShipping, setFormEmbedStockAndShipping] = useState(true);
 
   const handleCopyEmbedLink = (sku: string) => {
@@ -150,10 +209,11 @@ export function ProductsManager({
 
   // Open modal for new product
   const handleOpenAdd = () => {
+    const generatedSku = `BM-${Math.floor(1000 + Math.random() * 9000)}`;
     setEditingProduct(null);
     setFormName("");
-    setFormSku(`BM-${Math.floor(1000 + Math.random() * 9000)}`);
-    setFormEan(`789${Math.floor(1000000000 + Math.random() * 9000000000)}`);
+    setFormSku(generatedSku);
+    setFormEan(generateValidEan13());
     setFormCategory("Rosto");
     setFormBrand("Bia Makes");
     setFormCostPrice(25.00);
@@ -168,12 +228,16 @@ export function ProductsManager({
     setFormDescription("");
     setFormImageUrl("/logo.jpg");
     setSelectedFileName("");
-    setFormVariations([{ id: `var-${Date.now()}`, name: "Padrão", colorHex: "#EED7C5", sku: "VAR-01", stock: 50 }]);
+    setFormSecondImageUrl("");
+    setSelectedSecondFileName("");
+    setFormTagsInput("Cruelty-Free, Vegano, Dermatologicamente Testado");
+    setFormVariations([{ id: `var-${Date.now()}`, name: "Padrão", colorHex: "#EED7C5", sku: `${generatedSku}-T01`, stock: 50 }]);
     setFormInstagramUrl("https://instagram.com/biamakeoficial_");
     setFormShopeeUrl("https://shopee.com.br/biamakes.beauty");
     setFormMercadoLivreUrl("https://mercadolivre.com.br");
     setFormTiktokUrl("https://tiktok.com/@biamakeoficial_");
     setFormAmazonUrl("");
+    setFormSheinUrl("");
     setFormEmbedStockAndShipping(true);
     setIsModalOpen(true);
   };
@@ -194,7 +258,11 @@ export function ProductsManager({
     } else {
       setFormDiscountPercent(undefined);
     }
-    setFormPhysicalStock(p.physicalStock);
+    const existingVars = p.variations || [];
+    const computedStock = hasVariations(p.category) && existingVars.length > 0
+      ? existingVars.reduce((acc, v) => acc + Math.max(0, Number(v.stock) || 0), 0)
+      : p.physicalStock;
+    setFormPhysicalStock(computedStock);
     setFormMinStock(p.minStock);
     setFormShippingValue(p.shippingValue ?? 12.90);
     setFormFreeShipping(Boolean(p.freeShipping));
@@ -203,12 +271,16 @@ export function ProductsManager({
     setFormDescription(p.description);
     setFormImageUrl(p.images[0] || "/logo.jpg");
     setSelectedFileName("");
-    setFormVariations(p.variations || []);
+    setFormSecondImageUrl(p.images[1] || "");
+    setSelectedSecondFileName("");
+    setFormTagsInput((p.tags || []).join(", "));
+    setFormVariations(existingVars);
     setFormInstagramUrl(p.socialLinks?.instagramUrl || "https://instagram.com/biamakeoficial_");
     setFormShopeeUrl(p.socialLinks?.shopeeUrl || "");
     setFormMercadoLivreUrl(p.socialLinks?.mercadoLivreUrl || "");
     setFormTiktokUrl(p.socialLinks?.tiktokUrl || "");
     setFormAmazonUrl(p.socialLinks?.amazonUrl || "");
+    setFormSheinUrl(p.socialLinks?.sheinUrl || "");
     setFormEmbedStockAndShipping(p.socialLinks?.embedStockAndShipping ?? true);
     setIsModalOpen(true);
   };
@@ -216,9 +288,51 @@ export function ProductsManager({
   // Save product (Add or Edit)
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim() || !formSku.trim()) {
+    const cleanSku = formSku.trim().toUpperCase();
+    if (!formName.trim() || !cleanSku) {
       alert("Por favor, preencha o Nome e o SKU do produto.");
       return;
+    }
+
+    if (!(Number(formSalePrice) > 0)) {
+      alert("O Preço de Venda deve ser maior que R$ 0,00.");
+      return;
+    }
+
+    // Validação de unicidade de SKU entre produtos e variações
+    const otherProducts = products.filter((p) => p.id !== editingProduct?.id);
+    const existingSkus = new Set<string>();
+    otherProducts.forEach((p) => {
+      existingSkus.add(p.sku.trim().toUpperCase());
+      p.variations?.forEach((v) => {
+        if (v.sku) existingSkus.add(v.sku.trim().toUpperCase());
+      });
+    });
+
+    if (existingSkus.has(cleanSku)) {
+      alert(`O SKU "${cleanSku}" já está cadastrado em outro produto ou variação. Informe um SKU exclusivo.`);
+      return;
+    }
+
+    const categoryHasVars = hasVariations(formCategory);
+    if (categoryHasVars) {
+      const localVarSkus = new Set<string>();
+      for (const v of formVariations) {
+        const vSku = (v.sku || "").trim().toUpperCase();
+        if (!vSku) {
+          alert(`Informe o SKU da variação "${v.name}".`);
+          return;
+        }
+        if (existingSkus.has(vSku)) {
+          alert(`O SKU de variação "${vSku}" já pertence a outro item do catálogo.`);
+          return;
+        }
+        if (localVarSkus.has(vSku)) {
+          alert(`O SKU de variação "${vSku}" está duplicado entre os tons deste produto.`);
+          return;
+        }
+        localVarSkus.add(vSku);
+      }
     }
 
     const calculatedPromoPrice =
@@ -226,17 +340,31 @@ export function ProductsManager({
         ? Number((formSalePrice * (1 - formDiscountPercent / 100)).toFixed(2))
         : undefined;
 
+    const finalPhysicalStock = categoryHasVars
+      ? formVariations.reduce((acc, v) => acc + Math.max(0, Number(v.stock) || 0), 0)
+      : Math.max(0, Number(formPhysicalStock) || 0);
+
+    const extraGalleryImages = editingProduct?.images?.slice(2) || [];
+    const finalImages = formSecondImageUrl.trim()
+      ? [formImageUrl || "/logo.jpg", formSecondImageUrl.trim(), ...extraGalleryImages]
+      : [formImageUrl || "/logo.jpg", ...extraGalleryImages];
+
+    const parsedTags = formTagsInput
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+
     const productPayload: Product = {
       id: editingProduct ? editingProduct.id : `prod-${Date.now()}`,
-      name: formName,
-      sku: formSku,
-      ean: formEan,
+      name: formName.trim(),
+      sku: cleanSku,
+      ean: ensureValidEan13(formEan),
       category: formCategory,
-      brand: formBrand,
+      brand: formBrand.trim() || "Bia Makes",
       costPrice: Number(formCostPrice),
       salePrice: Number(formSalePrice),
       promoPrice: calculatedPromoPrice,
-      physicalStock: Number(formPhysicalStock),
+      physicalStock: finalPhysicalStock,
       reservedStock: 0,
       minStock: Number(formMinStock),
       shippingValue: formFreeShipping ? 0 : Number(formShippingValue),
@@ -244,16 +372,24 @@ export function ProductsManager({
       batch: formBatch,
       expiryDate: formExpiryDate,
       description: formDescription,
-      images: [formImageUrl],
-      variations: hasVariations(formCategory) ? formVariations : [],
+      images: finalImages,
+      variations: categoryHasVars
+        ? formVariations.map((v) => ({
+            ...v,
+            sku: v.sku.trim().toUpperCase(),
+            stock: Math.max(0, Number(v.stock) || 0),
+          }))
+        : [],
       socialLinks: {
         instagramUrl: formInstagramUrl.trim() || undefined,
         shopeeUrl: formShopeeUrl.trim() || undefined,
         mercadoLivreUrl: formMercadoLivreUrl.trim() || undefined,
         tiktokUrl: formTiktokUrl.trim() || undefined,
         amazonUrl: formAmazonUrl.trim() || undefined,
+        sheinUrl: formSheinUrl.trim() || editingProduct?.socialLinks?.sheinUrl || undefined,
         embedStockAndShipping: formEmbedStockAndShipping,
       },
+      tags: parsedTags.length > 0 ? parsedTags : editingProduct?.tags,
       rating: editingProduct ? editingProduct.rating : 5.0,
       reviewsCount: editingProduct ? editingProduct.reviewsCount : 0,
       isFeatured: editingProduct ? editingProduct.isFeatured : false
@@ -731,13 +867,35 @@ export function ProductsManager({
               {/* Row 4: Stocks, Batch and Expiry (ANVISA Compliance) */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
-                  <label className="block font-bold text-[#39313A] mb-1">Estoque Físico Central</label>
+                  <label className="block font-bold text-[#39313A] mb-1">
+                    Estoque Físico Central
+                  </label>
                   <input
                     type="number"
-                    value={formPhysicalStock}
-                    onChange={(e) => setFormPhysicalStock(parseInt(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#FAF7F8] border border-[#E9D9CD] focus:outline-none focus:border-[#9C5B6F]"
+                    min="0"
+                    readOnly={hasVariations(formCategory)}
+                    value={hasVariations(formCategory) ? variationsStockSum : formPhysicalStock}
+                    onChange={(e) => {
+                      if (!hasVariations(formCategory)) {
+                        setFormPhysicalStock(Math.max(0, parseInt(e.target.value, 10) || 0));
+                      }
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border focus:outline-none ${
+                      hasVariations(formCategory)
+                        ? "bg-emerald-50/70 border-emerald-300 text-emerald-900 font-extrabold cursor-not-allowed"
+                        : "bg-[#FAF7F8] border-[#E9D9CD] focus:border-[#9C5B6F]"
+                    }`}
+                    title={
+                      hasVariations(formCategory)
+                        ? "Calculado automaticamente pela soma dos estoques das variações abaixo"
+                        : "Estoque disponível total"
+                    }
                   />
+                  {hasVariations(formCategory) && (
+                    <span className="text-[10px] font-bold text-emerald-700 mt-1 block">
+                      Soma automática dos tons ({formVariations.length})
+                    </span>
+                  )}
                 </div>
                 <div>
                   <label className="block font-bold text-[#39313A] mb-1">Estoque Segurança (Mín)</label>
@@ -847,40 +1005,32 @@ export function ProductsManager({
                 </div>
               )}
 
-              {/* Row 6: Local Computer Image Picker & Description */}
-              <div>
-                <label className="block font-bold text-[#39313A] mb-1.5">
-                  Imagem Principal do Produto
-                </label>
-                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-[#FAF7F8] border-2 border-dashed border-[#E9D9CD] hover:border-[#9C5B6F] transition-colors">
-                  {/* Image Preview Box */}
-                  <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-white border border-[#E9D9CD] shrink-0 shadow-sm">
-                    {formImageUrl ? (
-                      <Image
-                        src={formImageUrl}
-                        alt="Pré-visualização do produto"
-                        fill
-                        className="object-cover"
-                        unoptimized
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-300">
-                        <ImageIcon className="w-8 h-8" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Computer File Picker Controls */}
-                  <div className="flex-1 text-center sm:text-left space-y-2">
-                    <div className="font-bold text-[#39313A] text-xs">
-                      {selectedFileName
-                        ? `Arquivo selecionado: ${selectedFileName}`
-                        : "Selecione uma foto do produto diretamente do seu computador"}
+              {/* Row 6: Local Computer Image Pickers (Principal + 2ª Imagem Textura/Hover) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-[#39313A] mb-1.5">
+                    1ª Imagem Principal do Produto *
+                  </label>
+                  <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#FAF7F8] border-2 border-dashed border-[#E9D9CD] hover:border-[#9C5B6F] transition-colors">
+                    <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-white border border-[#E9D9CD] shrink-0 shadow-sm">
+                      {formImageUrl ? (
+                        <Image
+                          src={formImageUrl}
+                          alt="Pré-visualização principal"
+                          fill
+                          className="object-cover"
+                          unoptimized
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-300">
+                          <ImageIcon className="w-7 h-7" />
+                        </div>
+                      )}
                     </div>
-                    <p className="text-[11px] text-[#39313A]/60">
-                      Formatos aceitos: JPG, PNG, WEBP. A imagem é ajustada automaticamente para a vitrine.
-                    </p>
-                    <div>
+                    <div className="flex-1 space-y-1.5 min-w-0">
+                      <div className="font-bold text-[#39313A] text-[11px] truncate">
+                        {selectedFileName || "Foto principal da vitrine"}
+                      </div>
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -892,13 +1042,98 @@ export function ProductsManager({
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9C5B6F] hover:bg-[#7A3F51] text-white text-xs font-bold cursor-pointer shadow-md transition-all"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#9C5B6F] hover:bg-[#7A3F51] text-white text-[11px] font-bold cursor-pointer shadow-sm transition-all"
                       >
-                        <Upload className="w-4 h-4" />
-                        <span>Escolher Imagem do Computador</span>
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>Escolher do Computador</span>
                       </button>
                     </div>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#39313A] mb-1.5">
+                    2ª Imagem Opcional (Textura / Swatch no Hover)
+                  </label>
+                  <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#FAF7F8] border-2 border-dashed border-[#E9D9CD] hover:border-[#9C5B6F] transition-colors">
+                    <div className="relative w-20 h-20 rounded-2xl overflow-hidden bg-white border border-[#E9D9CD] shrink-0 shadow-sm">
+                      {formSecondImageUrl ? (
+                        <Image
+                          src={formSecondImageUrl}
+                          alt="Pré-visualização textura/swatch"
+                          fill
+                          className="object-cover"
+                          unoptimized
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-gray-300">
+                          <ImageIcon className="w-7 h-7" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex-1 space-y-1.5 min-w-0">
+                      <div className="font-bold text-[#39313A] text-[11px] truncate">
+                        {selectedSecondFileName || (formSecondImageUrl ? "2ª foto ativa na galeria" : "Exibida ao passar o mouse")}
+                      </div>
+                      <input
+                        ref={secondFileInputRef}
+                        type="file"
+                        accept="image/*"
+                        id="product-second-image-upload"
+                        onChange={handleSecondImageFileSelect}
+                        className="hidden"
+                      />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => secondFileInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-[#FAF0F4] text-[#7A3F51] border border-[#E9D9CD] text-[11px] font-bold cursor-pointer shadow-xs transition-all"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Enviar 2ª Foto</span>
+                        </button>
+                        {formSecondImageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormSecondImageUrl("");
+                              setSelectedSecondFileName("");
+                            }}
+                            className="px-2.5 py-1.5 rounded-full text-[10px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Remover
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-[#39313A] mb-1">
+                    Selos & Benefícios Dermatológicos (separados por vírgula)
+                  </label>
+                  <input
+                    type="text"
+                    value={formTagsInput}
+                    onChange={(e) => setFormTagsInput(e.target.value)}
+                    placeholder="Ex: Cruelty-Free, Vegano, Ácido Hialurônico, Vitamina E"
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF7F8] border border-[#E9D9CD] focus:outline-none focus:border-[#9C5B6F]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#39313A] mb-1">
+                    URL da 2ª Imagem (ou use o botão Enviar 2ª Foto acima)
+                  </label>
+                  <input
+                    type="text"
+                    value={formSecondImageUrl.startsWith("data:") ? "" : formSecondImageUrl}
+                    onChange={(e) => setFormSecondImageUrl(e.target.value)}
+                    placeholder="Opcional: https://... ou /foto-textura.jpg"
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF7F8] border border-[#E9D9CD] focus:outline-none focus:border-[#9C5B6F]"
+                  />
                 </div>
               </div>
 

@@ -21,6 +21,7 @@ import {
   CheckCheck,
   Lock,
   FileText,
+  FileSpreadsheet,
   Power,
   Globe,
   Wrench,
@@ -140,10 +141,10 @@ export function Navigation({
 
     // 2. Produtos com estoque crítico (abaixo ou igual ao estoque de segurança)
     products
-      .filter((p) => p.physicalStock - p.reservedStock <= p.minStock)
+      .filter((p) => p.physicalStock <= p.minStock)
       .slice(0, 3)
       .forEach((p) => {
-        const disp = Math.max(0, p.physicalStock - p.reservedStock);
+        const disp = Math.max(0, p.physicalStock);
         items.push({
           id: `lowstock-${p.id}`,
           title: `Alerta de Estoque Baixo: ${p.sku}`,
@@ -180,14 +181,14 @@ export function Navigation({
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-bia-nude/80 shadow-soft transition-all">
       {/* Top Notice Bar */}
-      <div className="bg-gradient-to-r from-bia-pink via-bia-offwhite to-bia-lilas px-4 py-1.5 text-xs text-bia-text border-b border-bia-nude/60">
+      <div className="bg-[#FAF0F4] px-4 py-1.5 text-xs text-bia-text border-b border-bia-nude/70">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-bia-rosegold animate-pulse" />
-            <span className="font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-bia-marsala shrink-0" />
+            <span className="font-medium tabular-nums">
               {variant === 'admin'
-                ? 'Ambiente Administrativo Criptografado — Sincronização Multicanal Ativa'
-                : `Frete Grátis nas compras acima de R$ ${STORE_CONFIG.freeShippingThreshold},00 para todo o Brasil!`}
+                ? 'Painel Operacional Bia Makes — Estoque, pedidos e financeiro sincronizados'
+                : `Frete grátis nas compras a partir de R$ ${STORE_CONFIG.freeShippingThreshold},00 para todo o Brasil`}
             </span>
           </div>
 
@@ -551,6 +552,27 @@ export function Navigation({
                             <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#C69A76]">
                               Ferramentas de Gerência
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onNavigateTab?.("import");
+                                setIsUserMenuOpen(false);
+                              }}
+                              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                                crmActiveTab === "import"
+                                  ? "bg-[#9C5B6F] text-white shadow-sm"
+                                  : "text-[#39313A] hover:bg-[#FAF0F4] hover:text-[#7A3F51]"
+                              }`}
+                            >
+                              <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                              <div className="text-left">
+                                <span className="block">Importar & Exportar Planilhas</span>
+                                <span className={`text-[10px] font-normal ${crmActiveTab === "import" ? "text-white/80" : "text-gray-500"}`}>
+                                  Carga em lote CSV e backup
+                                </span>
+                              </div>
+                            </button>
+
                             <button
                               type="button"
                               onClick={() => {

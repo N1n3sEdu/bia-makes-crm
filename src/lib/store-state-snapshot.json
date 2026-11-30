@@ -1,5 +1,5 @@
 {
-  "updatedAt": 1794515567476,
+  "updatedAt": 1795809000000,
   "products": [
     {
       "id": "prod-1",
@@ -569,5 +569,5 @@
     }
   ],
   "maintenanceMode": false,
-  "maintenanceMessage": "Estamos atualizando nossa vitrine oficial com novidades exclusivas! Voltamos em instantes."
+  "maintenanceMessage": ""
 }

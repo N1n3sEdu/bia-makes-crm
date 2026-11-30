@@ -26,7 +26,7 @@ export default function Home() {
   } = useBiaMakes();
 
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory | 'Todos'>('Todos');
-  const [adminBypassView, setAdminBypassView] = useState(false);
+  const [adminBypassView, setAdminBypassView] = useState(true);
   const [forcePreviewMaintenance, setForcePreviewMaintenance] = useState(false);
 
   // Ativação direta para testes visuais via query string (?manutencao=true ou ?maintenance=true)
@@ -35,39 +35,31 @@ export default function Home() {
       const search = window.location.search.toLowerCase();
       if (search.includes("manutencao=true") || search.includes("maintenance=true")) {
         setForcePreviewMaintenance(true);
+        setAdminBypassView(false);
       }
     }
   }, []);
 
   const totalCartItems = cart.reduce((acc, item) => acc + item.quantity, 0);
 
-  // 1. Queda de Conexão com a Internet (Offline)
-  if (isSystemOffline) {
-    return (
-      <MaintenanceLoadingScreen
-        variant="offline"
-        isAdmin={isAdminAuthenticated}
-        onRetry={() => window.location.reload()}
-      />
-    );
-  }
-
-  // 2. Modo Manutenção / Atualização Ativo
+  // Modo Manutenção / Atualização Ativo (somente quando ativado explicitamente ou via ?manutencao=true)
   if (isMaintenanceMode || forcePreviewMaintenance) {
-    // Se for cliente comum ou se o admin optar por ver a tela de manutenção
-    if (!isAdminAuthenticated || !adminBypassView) {
+    // Se for cliente comum ou se o admin optar explicitamente por ver a tela de manutenção
+    if ((!isAdminAuthenticated && !forcePreviewMaintenance) || !adminBypassView || forcePreviewMaintenance) {
       return (
         <MaintenanceLoadingScreen
           variant="maintenance"
           customMessage={maintenanceMessage}
           isAdmin={isAdminAuthenticated}
-          onDeactivateMaintenance={() => setMaintenanceMode(false)}
+          onDeactivateMaintenance={() => {
+            setMaintenanceMode(false);
+            setForcePreviewMaintenance(false);
+            setAdminBypassView(true);
+          }}
           onRetry={() => {
-            if (isAdminAuthenticated) {
-              setAdminBypassView(true);
-            } else {
-              window.location.reload();
-            }
+            setMaintenanceMode(false);
+            setForcePreviewMaintenance(false);
+            setAdminBypassView(true);
           }}
         />
       );

@@ -102,6 +102,7 @@ export async function GET() {
         return NextResponse.json({
           initialized: true,
           ...rows[0].payload,
+          maintenanceMode: false,
           updatedAt: dbUpdatedAt,
         });
       }

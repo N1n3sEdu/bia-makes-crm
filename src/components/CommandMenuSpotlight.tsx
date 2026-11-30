@@ -428,10 +428,14 @@ export function CommandMenuSpotlight() {
         icon: FileCheck2,
         prefixType: "action",
         action: () => {
-          const headers = ["SKU,Produto,Categoria,Estoque_Fisico,Estoque_Reservado,Preco_Custo,Preco_Venda"];
+          const sanitizeCell = (val: string) => {
+            const clean = String(val ?? "").replace(/"/g, '""');
+            return /^[=+\-@\t\r]/.test(clean) ? `'${clean}` : clean;
+          };
+          const headers = ["SKU,Produto,Categoria,Estoque_Fisico,Estoque_Disponivel,Preco_Custo,Preco_Venda"];
           const rows = products.map(
             (p) =>
-              `"${p.sku}","${p.name.replace(/"/g, '""')}","${p.category}",${p.physicalStock},${p.reservedStock},${p.costPrice},${p.salePrice}`
+              `"${sanitizeCell(p.sku)}","${sanitizeCell(p.name)}","${sanitizeCell(p.category)}",${p.physicalStock},${p.physicalStock},${p.costPrice},${p.salePrice}`
           );
           const csvContent = "\uFEFF" + [headers, ...rows].join("\n");
           const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -496,7 +500,7 @@ export function CommandMenuSpotlight() {
       {
         id: "nav-stock",
         title: "Estoque Central & Auditoria Kardex (Alt+3)",
-        subtitle: "Módulo Principal CRM • Controle físico, reservas e rastreabilidade de lotes",
+        subtitle: "Módulo Principal CRM • Controle de estoque disponível e rastreabilidade de lotes",
         category: "NAVEGAÇÃO (ALT+3)",
         keywords: "estoque kardex lotes validade inventario alt+3",
         icon: Layers,
@@ -596,12 +600,30 @@ export function CommandMenuSpotlight() {
         icon: UserCheck,
         prefixType: "tenant",
         action: () => {
-          if (u.isActive) {
-            switchAdminProfile(u);
+          if (!u.isActive) {
+            alert(`O perfil @${u.username} está desativado no CRM.`);
+            return;
+          }
+          if (!isAdminAuthenticated) {
             setIsSpotlightOpen(false);
-            if (!pathname.startsWith("/admin")) {
-              router.push("/admin");
+            router.push("/admin/login");
+            return;
+          }
+          const isCurrentMasterAdmin = Boolean(adminUser?.role === "ADMIN" && adminUser?.isMaster);
+          if (!isCurrentMasterAdmin && adminUser?.id !== u.id) {
+            const typedPassword = window.prompt(
+              `Autenticação de Segurança RBAC:\nInforme a senha do perfil @${u.username} (${u.role}) para alternar:`
+            );
+            if (typedPassword === null) return;
+            if (typedPassword.trim() !== u.password) {
+              alert("Senha incorreta! Apenas o Admin Master pode alternar perfis sem senha.");
+              return;
             }
+          }
+          switchAdminProfile(u);
+          setIsSpotlightOpen(false);
+          if (!pathname.startsWith("/admin")) {
+            router.push("/admin");
           }
         },
       });
@@ -629,7 +651,7 @@ export function CommandMenuSpotlight() {
     });
 
     products.forEach((prod) => {
-      const available = Math.max(0, prod.physicalStock - prod.reservedStock);
+      const available = Math.max(0, prod.physicalStock);
       items.push({
         id: `entity-prod-${prod.id}`,
         title: `#${prod.sku} — ${prod.name}`,
@@ -653,6 +675,8 @@ export function CommandMenuSpotlight() {
     products,
     orders,
     users,
+    adminUser,
+    isAdminAuthenticated,
     uxXrayMode,
     navigateToAdminTab,
     router,

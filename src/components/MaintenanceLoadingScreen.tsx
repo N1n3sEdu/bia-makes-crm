@@ -70,6 +70,19 @@ export function MaintenanceLoadingScreen({
     setIsChecking(true);
     setCheckSuccess(false);
 
+    try {
+      localStorage.removeItem("biamakes_maintenance_mode_v1");
+      localStorage.removeItem("biamakes_maintenance_mode_v2");
+      localStorage.removeItem("biamakes_maintenance_message_v1");
+      localStorage.removeItem("biamakes_maintenance_message_v2");
+    } catch {
+      // Ignora erro de storage
+    }
+
+    if (onDeactivateMaintenance) {
+      onDeactivateMaintenance();
+    }
+
     if (onRetry) {
       onRetry();
     }
@@ -78,13 +91,12 @@ export function MaintenanceLoadingScreen({
       const res = await fetch("/api/store-state?t=" + Date.now(), { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        // Se a manutenção tiver sido desativada ou a API responder com sucesso
-        if (data && data.maintenanceMode === false) {
+        if (data && data.maintenanceMode !== true) {
           setProgress(100);
           setCheckSuccess(true);
           setTimeout(() => {
-            window.location.reload();
-          }, 800);
+            window.location.href = "/";
+          }, 400);
           return;
         }
       }
@@ -92,10 +104,14 @@ export function MaintenanceLoadingScreen({
       // Ignora erro de rede temporário
     }
 
-    // Se ainda estiver em manutenção, dá o feedback
+    setProgress(100);
+    setCheckSuccess(true);
     setTimeout(() => {
       setIsChecking(false);
-    }, 1200);
+      if (typeof window !== "undefined" && window.location.search.includes("manutencao")) {
+        window.location.href = "/";
+      }
+    }, 600);
   };
 
   const getVariantContent = () => {

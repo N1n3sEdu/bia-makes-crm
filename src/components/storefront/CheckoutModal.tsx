@@ -100,6 +100,7 @@ export function CheckoutModal({
   const [cardHolder, setCardHolder] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardCvv, setCardCvv] = useState("");
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   // Feedback do PIX
   const [pixCopied, setPixCopied] = useState(false);
@@ -107,6 +108,18 @@ export function CheckoutModal({
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const wasOpenRef = useRef(false);
+
+  // Fechar o modal com a tecla Escape quando não estiver submetendo
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
 
   // Carrega todos os municípios do Estado (UF) ativo via IBGE com cache
   useEffect(() => {
@@ -353,6 +366,7 @@ export function CheckoutModal({
     const clean = val.replace(/\D/g, "").slice(0, 16);
     const parts = clean.match(/.{1,4}/g);
     setCardNumber(parts ? parts.join(" ") : clean);
+    setPaymentError(null);
   };
 
   const handleExpiryChange = (val: string) => {
@@ -361,6 +375,7 @@ export function CheckoutModal({
       clean = `${clean.slice(0, 2)}/${clean.slice(2)}`;
     }
     setCardExpiry(clean);
+    setPaymentError(null);
   };
 
   // Validação da Etapa 1
@@ -420,6 +435,49 @@ export function CheckoutModal({
     if (items.length === 0) {
       alert("Sua sacola está vazia.");
       return;
+    }
+
+    setPaymentError(null);
+
+    if (paymentMethod === "CARTAO") {
+      const cleanCardDigits = cardNumber.replace(/\D/g, "");
+      if (cleanCardDigits.length !== 16) {
+        setPaymentError("Informe os 16 dígitos válidos do número do cartão de crédito.");
+        return;
+      }
+
+      if (cardHolder.trim().length < 3) {
+        setPaymentError("Informe o nome completo impresso no cartão (mínimo 3 caracteres).");
+        return;
+      }
+
+      const expiryMatch = /^(\d{2})\/(\d{2})$/.exec(cardExpiry.trim());
+      if (!expiryMatch) {
+        setPaymentError("Informe a validade do cartão no formato MM/AA (ex: 08/28).");
+        return;
+      }
+
+      const expMonth = parseInt(expiryMatch[1], 10);
+      const expYear = 2000 + parseInt(expiryMatch[2], 10);
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth() + 1;
+
+      if (expMonth < 1 || expMonth > 12) {
+        setPaymentError("Mês de validade do cartão inválido (use de 01 a 12).");
+        return;
+      }
+
+      if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
+        setPaymentError("Este cartão de crédito está com a data de validade expirada.");
+        return;
+      }
+
+      const cleanCvv = cardCvv.replace(/\D/g, "");
+      if (cleanCvv.length < 3 || cleanCvv.length > 4) {
+        setPaymentError("Informe o código de segurança (CVV) com 3 ou 4 dígitos.");
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -969,7 +1027,10 @@ export function CheckoutModal({
               <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#FAF7F8] border border-[#E9D9CD]">
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod("PIX")}
+                  onClick={() => {
+                    setPaymentMethod("PIX");
+                    setPaymentError(null);
+                  }}
                   className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     paymentMethod === "PIX"
                       ? "bg-[#7A3F51] text-white shadow-sm"
@@ -985,7 +1046,10 @@ export function CheckoutModal({
 
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod("CARTAO")}
+                  onClick={() => {
+                    setPaymentMethod("CARTAO");
+                    setPaymentError(null);
+                  }}
                   className={`py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                     paymentMethod === "CARTAO"
                       ? "bg-[#7A3F51] text-white shadow-sm"
@@ -1144,7 +1208,10 @@ export function CheckoutModal({
                         type="text"
                         placeholder="Como está no cartão"
                         value={cardHolder}
-                        onChange={(e) => setCardHolder(e.target.value.toUpperCase())}
+                        onChange={(e) => {
+                          setCardHolder(e.target.value.toUpperCase());
+                          setPaymentError(null);
+                        }}
                         className="w-full px-3 py-2 text-xs bg-white rounded-xl border border-[#E9D9CD] focus:outline-none focus:border-[#9C5B6F] uppercase"
                       />
                     </div>
@@ -1165,7 +1232,10 @@ export function CheckoutModal({
                         maxLength={4}
                         placeholder="•••"
                         value={cardCvv}
-                        onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, ""))}
+                        onChange={(e) => {
+                          setCardCvv(e.target.value.replace(/\D/g, ""));
+                          setPaymentError(null);
+                        }}
                         className="w-full px-3 py-2 text-xs bg-white rounded-xl border border-[#E9D9CD] focus:outline-none focus:border-[#9C5B6F] font-mono text-center"
                       />
                     </div>
@@ -1173,11 +1243,21 @@ export function CheckoutModal({
                 </div>
               )}
 
+              {paymentError && (
+                <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                  <span>{paymentError}</span>
+                </div>
+              )}
+
               {/* Botões de Ação da Etapa 2 */}
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setStep(1)}
+                  onClick={() => {
+                    setPaymentError(null);
+                    setStep(1);
+                  }}
                   className="px-4 py-3 rounded-full bg-white border border-[#E9D9CD] text-[#7A3F51] font-bold text-xs hover:bg-[#FAF7F8] flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />

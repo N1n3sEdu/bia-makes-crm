@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -17,7 +17,9 @@ import {
   Sparkles, 
   Star,
   Copy,
-  Check
+  Check,
+  Minus,
+  Plus
 } from "lucide-react";
 import { useBiaMakes } from "@/context/BiaMakesContext";
 import {
@@ -58,6 +60,7 @@ export default function ProductSocialEmbedPage() {
   const [selectedVar, setSelectedVar] = useState<ProductVariation | undefined>(
     product?.variations?.[0]
   );
+  const [quantity, setQuantity] = useState<number>(1);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [cep, setCep] = useState("");
   const [cepError, setCepError] = useState("");
@@ -77,6 +80,7 @@ export default function ProductSocialEmbedPage() {
     if (product && loadedProductIdRef.current !== product.id) {
       loadedProductIdRef.current = product.id;
       setSelectedVar(product.variations?.[0]);
+      setQuantity(1);
       setSelectedImageIndex(0);
     }
   }, [product]);
@@ -87,17 +91,6 @@ export default function ProductSocialEmbedPage() {
     }
   }, [product?.sku]);
 
-  // Se a conexão caiu (offline)
-  if (isSystemOffline) {
-    return (
-      <MaintenanceLoadingScreen
-        variant="offline"
-        isAdmin={isAdminAuthenticated}
-        onRetry={() => window.location.reload()}
-      />
-    );
-  }
-
   // Se o site estiver em manutenção e não for admin autenticado
   if (isMaintenanceMode && !isAdminAuthenticated) {
     return (
@@ -106,7 +99,7 @@ export default function ProductSocialEmbedPage() {
         customMessage={maintenanceMessage}
         isAdmin={isAdminAuthenticated}
         onDeactivateMaintenance={() => setMaintenanceMode(false)}
-        onRetry={() => window.location.reload()}
+        onRetry={() => setMaintenanceMode(false)}
       />
     );
   }
@@ -147,10 +140,21 @@ export default function ProductSocialEmbedPage() {
     : availableStock <= 0;
 
   const price = product.promoPrice || product.salePrice;
-  const isFreeShip = product.freeShipping || price >= STORE_CONFIG.freeShippingThreshold || product.shippingValue === 0;
+  const subtotalPrice = Math.round(price * quantity * 100) / 100;
+  const isFreeShip = product.freeShipping || subtotalPrice >= STORE_CONFIG.freeShippingThreshold || product.shippingValue === 0;
 
-  const selectedQuote = shippingQuote
-    ? shippingQuote.quotes.find((q) => q.carrierId === selectedCarrierId) || shippingQuote.quotes[0] || null
+  const liveQuotes = useMemo(() => {
+    if (!cepInfo) return shippingQuote?.quotes || [];
+    return calculateCarrierQuotesByCep(
+      cepInfo,
+      quantity,
+      subtotalPrice,
+      Boolean(product.freeShipping)
+    );
+  }, [cepInfo, quantity, subtotalPrice, product.freeShipping, shippingQuote]);
+
+  const selectedQuote = liveQuotes.length > 0
+    ? liveQuotes.find((q) => q.carrierId === selectedCarrierId) || liveQuotes[0] || null
     : null;
 
   // Valor, custo real da loja e nome da modalidade de frete atualmente selecionada
@@ -169,7 +173,7 @@ export default function ProductSocialEmbedPage() {
       ? "Frete Grátis"
       : "A calcular pelo CEP";
 
-  const totalWithShip = price + activeShippingValue;
+  const totalWithShip = Math.round((subtotalPrice + activeShippingValue) * 100) / 100;
 
   const runShippingLookup = async (cleanCep: string) => {
     if (cleanCep.length < 8) {
@@ -184,7 +188,7 @@ export default function ProductSocialEmbedPage() {
     try {
       const info = await fetchCepInfo(cleanCep);
       setCepInfo(info);
-      const quotes = calculateCarrierQuotesByCep(info, 1, price, Boolean(product.freeShipping));
+      const quotes = calculateCarrierQuotesByCep(info, quantity, subtotalPrice, Boolean(product.freeShipping));
       const locationPrefix = info.bairro ? `${info.bairro} — ` : "";
       setShippingQuote({
         region: `📍 Entrega para ${locationPrefix}${info.localidade}/${info.uf} (${info.estimatedDaysLabel})`,
@@ -246,7 +250,7 @@ export default function ProductSocialEmbedPage() {
         {
           product,
           selectedVariation: selectedVar,
-          quantity: 1,
+          quantity,
         },
       ],
     });
@@ -266,8 +270,8 @@ export default function ProductSocialEmbedPage() {
     const msg =
       `Olá Bia Makes! 💕 Realizei o pedido *#${order.orderNumber}* pelo link exclusivo das redes sociais:\n\n` +
       `💄 *${product.name}*${shadeText}\n` +
-      `📦 *SKU:* ${product.sku}\n` +
-      `💰 *Valor do Produto:* ${formatCurrency(price)}\n` +
+      `📦 *SKU:* ${product.sku} • *Qtd:* ${quantity} un.\n` +
+      `💰 *Subtotal:* ${quantity}x ${formatCurrency(price)} = ${formatCurrency(subtotalPrice)}\n` +
       `🚚 *Modalidade de Frete Selecionada:* ${shippingLabelForWhatsapp}\n` +
       `✨ *Total${selectedQuote || isFreeShip ? " c/ Frete" : ""}:* ${formatCurrency(order.totalAmount)}\n\n` +
       `Podem me enviar a chave PIX para envio imediato?`;
@@ -474,7 +478,10 @@ export default function ProductSocialEmbedPage() {
                         <button
                           key={v.id}
                           type="button"
-                          onClick={() => setSelectedVar(v)}
+                          onClick={() => {
+                            setSelectedVar(v);
+                            setQuantity((prev) => Math.max(1, Math.min(prev, Math.max(1, v.stock || 1))));
+                          }}
                           className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 border transition-all cursor-pointer ${
                             active
                               ? "bg-bia-marsala text-white border-bia-marsala shadow-sm"
@@ -494,57 +501,95 @@ export default function ProductSocialEmbedPage() {
                 </div>
               )}
 
-              {/* Price + Total with Embedded Freight & Real-Time Shipping Selection */}
-              <div className="p-4 rounded-2xl bg-white border-2 border-[#C69A76]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                <div>
-                  {product.promoPrice && (
-                    <span className="text-xs text-gray-400 line-through block font-medium">
-                      De {formatCurrency(product.salePrice)}
-                    </span>
-                  )}
-                  <div className="text-3xl font-extrabold text-[#7A3F51]">
-                    {formatCurrency(price)}
-                  </div>
-                  <div className="text-[11px] text-gray-600 font-medium mt-0.5 space-y-0.5">
-                    <div>
-                      Frete Selecionado:{" "}
-                      <span className="font-bold text-[#7A3F51]">{activeShippingName}</span>
-                      {selectedQuote ? (
-                        <>
-                          {" "}
-                          (
-                          <span className={activeShippingValue === 0 ? "text-emerald-700 font-bold" : "font-bold text-[#39313A]"}>
-                            {activeShippingValue === 0 ? "GRÁTIS" : formatCurrency(activeShippingValue)}
-                          </span>
-                          )
-                        </>
-                      ) : isFreeShip ? (
-                        <>
-                          {" "}
-                          (
-                          <span className="text-emerald-700 font-bold">
-                            GRÁTIS
-                          </span>
-                          )
-                        </>
-                      ) : null}
+              {/* Price + Quantity Selector + Total with Embedded Freight & Real-Time Shipping Selection */}
+              <div className="p-4 rounded-2xl bg-white border-2 border-[#C69A76]/40 flex flex-col gap-3 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    {product.promoPrice && (
+                      <span className="text-xs text-gray-400 line-through block font-medium">
+                        De {formatCurrency(product.salePrice)}
+                      </span>
+                    )}
+                    <div className="text-3xl font-extrabold text-[#7A3F51]">
+                      {formatCurrency(price)}
                     </div>
-                    <div>
-                      Total{selectedQuote || isFreeShip ? " com Frete" : ""}:{" "}
-                      <strong className="text-base text-[#39313A]">
-                        {formatCurrency(totalWithShip)}
-                      </strong>
+                    <div className="text-[11px] text-gray-600 font-medium mt-0.5 space-y-0.5">
+                      {quantity > 1 && (
+                        <div>
+                          Subtotal ({quantity} un.):{" "}
+                          <strong className="text-[#7A3F51]">{formatCurrency(subtotalPrice)}</strong>
+                        </div>
+                      )}
+                      <div>
+                        Frete Selecionado:{" "}
+                        <span className="font-bold text-[#7A3F51]">{activeShippingName}</span>
+                        {selectedQuote ? (
+                          <>
+                            {" "}
+                            (
+                            <span className={activeShippingValue === 0 ? "text-emerald-700 font-bold" : "font-bold text-[#39313A]"}>
+                              {activeShippingValue === 0 ? "GRÁTIS" : formatCurrency(activeShippingValue)}
+                            </span>
+                            )
+                          </>
+                        ) : isFreeShip ? (
+                          <>
+                            {" "}
+                            (
+                            <span className="text-emerald-700 font-bold">
+                              GRÁTIS
+                            </span>
+                            )
+                          </>
+                        ) : null}
+                      </div>
+                      <div>
+                        Total{selectedQuote || isFreeShip ? " com Frete" : ""}:{" "}
+                        <strong className="text-base text-[#39313A]">
+                          {formatCurrency(totalWithShip)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Seletor de Quantidade (- 1 +) respeitando limite de estoque */}
+                  <div className="flex flex-col items-start sm:items-end gap-1">
+                    <span className="text-[10px] font-bold uppercase text-[#39313A]/70">
+                      Quantidade (Disp: {Math.max(0, currentVarStock)} un)
+                    </span>
+                    <div className="flex items-center gap-2 bg-[#FAF7F8] px-3 py-1.5 rounded-full border border-[#E9D9CD]">
+                      <button
+                        type="button"
+                        onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                        disabled={quantity <= 1}
+                        className="p-1 rounded-full text-[#7A3F51] hover:bg-[#FAF0F4] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        aria-label="Diminuir quantidade"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="text-sm font-extrabold text-[#39313A] w-6 text-center">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setQuantity((prev) => Math.min(Math.max(1, currentVarStock), prev + 1))}
+                        disabled={quantity >= currentVarStock || currentVarStock <= 0}
+                        className="p-1 rounded-full text-[#7A3F51] hover:bg-[#FAF0F4] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        aria-label="Aumentar quantidade"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[#E9D9CD]/60">
                   <button
                     onClick={() => {
                       setIsDirectCheckoutOpen(true);
                     }}
                     disabled={isVarOutOfStock}
-                    className={`px-5 py-3 rounded-full text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all ${
+                    className={`flex-1 px-5 py-3 rounded-full text-xs font-bold shadow-md flex items-center justify-center gap-2 transition-all ${
                       !isVarOutOfStock
                         ? "bg-gradient-to-r from-[#9C5B6F] to-[#7A3F51] hover:opacity-95 text-white cursor-pointer"
                         : "bg-gray-200 text-gray-400 cursor-not-allowed border border-gray-300"
@@ -569,7 +614,7 @@ export default function ProductSocialEmbedPage() {
 
                   <button
                     onClick={() => {
-                      addToCart(product, selectedVar);
+                      addToCart(product, selectedVar, true, quantity);
                       router.push("/");
                     }}
                     disabled={isVarOutOfStock}
@@ -624,7 +669,7 @@ export default function ProductSocialEmbedPage() {
                     
                     {/* Radio Cards Clicáveis de Transportadoras */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {shippingQuote.quotes.map((quote) => {
+                      {liveQuotes.map((quote) => {
                         const isSelected = selectedQuote?.carrierId === quote.carrierId;
                         return (
                           <div
@@ -760,8 +805,8 @@ export default function ProductSocialEmbedPage() {
       <CheckoutModal
         isOpen={isDirectCheckoutOpen}
         onClose={() => setIsDirectCheckoutOpen(false)}
-        items={[{ product, selectedVariation: selectedVar, quantity: 1 }]}
-        subtotal={price}
+        items={[{ product, selectedVariation: selectedVar, quantity }]}
+        subtotal={subtotalPrice}
         discountAmount={0}
         total={totalWithShip}
         initialCep={cep}

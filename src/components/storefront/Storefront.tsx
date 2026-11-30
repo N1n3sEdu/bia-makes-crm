@@ -48,7 +48,7 @@ function normalizeSearchText(value: string): string {
 interface StorefrontProps {
   products: Product[];
   cart: CartItem[];
-  onAddToCart: (product: Product, variation?: ProductVariation, openCart?: boolean) => boolean | void;
+  onAddToCart: (product: Product, variation?: ProductVariation, openCart?: boolean, quantity?: number) => boolean | void;
   onUpdateCartQuantity: (index: number, quantity: number) => void;
   onRemoveFromCart: (index: number) => void;
   isCartOpen: boolean;
@@ -142,20 +142,21 @@ export function Storefront({
       }, 850);
     }
 
-    // Exibe o balão no canto inferior direito e fecha automaticamente em 1 segundo
+    // Exibe o balão no canto inferior direito e fecha automaticamente em 3,5 segundos
     if (addedModalTimerRef.current) clearTimeout(addedModalTimerRef.current);
     setAddedSuccessModal({ product, variation });
     addedModalTimerRef.current = setTimeout(() => {
       setAddedSuccessModal(null);
-    }, 1000);
+    }, 3500);
   };
 
   const handleAddWithToast = (
     product: Product,
     variation?: ProductVariation,
-    event?: React.MouseEvent
+    event?: React.MouseEvent,
+    quantity: number = 1
   ) => {
-    const added = onAddToCart(product, variation, false);
+    const added = onAddToCart(product, variation, false, quantity);
     if (added === false) return false;
 
     const clickedEl = (event?.currentTarget as HTMLElement) || null;
@@ -164,6 +165,8 @@ export function Storefront({
     return true;
   };
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [quickViewQty, setQuickViewQty] = useState<number>(1);
+  const [quickViewCarrierId, setQuickViewCarrierId] = useState<ShippingCarrierId>('JADLOG_PACKAGE');
   const [activeVariations, setActiveVariations] = useState<Record<string, ProductVariation>>({});
   const [couponCode, setCouponCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
@@ -189,6 +192,20 @@ export function Storefront({
   const [quickViewVar, setQuickViewVar] = useState<ProductVariation | undefined>(undefined);
   const [quickViewImageIndex, setQuickViewImageIndex] = useState(0);
   const [copiedSku, setCopiedSku] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (quickViewProduct) {
+          setQuickViewProduct(null);
+        } else if (isCartOpen && !isCheckoutOpen) {
+          onCloseCart();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [quickViewProduct, isCartOpen, isCheckoutOpen, onCloseCart]);
 
   useEffect(() => {
     try {
@@ -446,47 +463,25 @@ export function Storefront({
     <div className="min-h-screen bg-[#FAF7F8]">
       
       {/* HERO BANNER */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#F5DDE5]/60 via-[#FAF7F8] to-[#FAF7F8] border-b border-[#E9D9CD]/40 py-12 md:py-20">
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-[#EDE5F3]/60 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-80 h-80 rounded-full bg-[#F5DDE5]/80 blur-2xl pointer-events-none" />
-        
+      <section className="relative overflow-hidden bg-[#FAF0F4]/45 border-b border-[#E9D9CD]/60 py-12 md:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             
             {/* Left Copy */}
             <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 border border-[#C69A76]/30 shadow-sm">
-                <Sparkles className="w-4 h-4 text-[#C69A76]" />
-                <span className="text-xs font-bold text-[#7A3F51] tracking-wide uppercase">
-                  Nova Coleção Exclusiva & Alta Performance
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#E9D9CD] shadow-2xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#7A3F51]" />
+                <span className="text-xs font-semibold text-[#7A3F51]">
+                  Bia Makes • Maquiagem & Skincare de Alta Cobertura
                 </span>
               </div>
 
-              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#39313A] leading-[1.12] tracking-tight">
-                Realce a sua beleza com{" "}
-                <span className="relative inline-block text-[#9C5B6F]">
-                  sofisticação
-                  <svg
-                    className="absolute left-0 -bottom-2 w-full h-2.5 text-[#C69A76]/50"
-                    viewBox="0 0 100 12"
-                    preserveAspectRatio="none"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path
-                      d="M0 6 Q 6.25 0, 12.5 6 T 25 6 T 37.5 6 T 50 6 T 62.5 6 T 75 6 T 87.5 6 T 100 6"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      fill="transparent"
-                    />
-                  </svg>
-                </span>{" "}
-                & elegância.
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#39313A] leading-[1.1] tracking-tight">
+                Acabamento aveludado e pigmentação real para a sua pele.
               </h1>
 
               <p className="text-base sm:text-lg text-[#39313A]/80 max-w-2xl font-normal leading-relaxed">
-                Fórmulas enriquecidas com ativos dermatológicos, alta pigmentação e acabamento aveludado impecável. Estoque em tempo real e envio imediato para todo o Brasil.
+                Fórmulas enriquecidas com ativos dermatológicos, longa duração e tons pensados para a pele brasileira. Estoque atualizado em tempo real e envio para todo o Brasil.
               </p>
 
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">
@@ -495,9 +490,9 @@ export function Storefront({
                     const el = document.getElementById('catalogo');
                     el?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="px-7 py-3.5 rounded-full bg-gradient-to-r from-[#9C5B6F] to-[#7A3F51] text-white font-semibold shadow-lg shadow-[#9C5B6F]/20 hover:shadow-xl hover:scale-[1.02] transition-all flex items-center gap-2 text-sm"
+                  className="px-7 py-3.5 rounded-full bg-[#7A3F51] hover:bg-[#5E303E] text-white font-semibold shadow-sm transition-colors flex items-center gap-2 text-sm cursor-pointer"
                 >
-                  <span>Explorar Catálogo</span>
+                  <span>Explorar catálogo</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
@@ -505,7 +500,7 @@ export function Storefront({
                   href={STORE_CONFIG.instagramUrl} 
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="px-6 py-3.5 rounded-full bg-white border border-[#E9D9CD] text-[#7A3F51] font-semibold hover:bg-[#FAF7F8] hover:border-[#C69A76] transition-all flex items-center gap-2 shadow-sm text-sm"
+                  className="px-6 py-3.5 rounded-full bg-white border border-[#E9D9CD] text-[#7A3F51] font-semibold hover:bg-[#FAF7F8] hover:border-[#C69A76] transition-colors flex items-center gap-2 shadow-2xs text-sm"
                 >
                   <Instagram className="w-4 h-4 text-[#9C5B6F]" />
                   <span>@biamakeoficial_</span>
@@ -519,8 +514,8 @@ export function Storefront({
                   <div className="text-xs text-[#39313A]/70">Disponibilidade em tempo real</div>
                 </div>
                 <div>
-                  <div className="text-sm font-bold text-[#7A3F51]">Frete Transparente</div>
-                  <div className="text-xs text-[#39313A]/70">Valor embutido em cada item</div>
+                  <div className="text-sm font-bold text-[#7A3F51]">Frete Grátis acima de R$ 150 — Cálculo automático por CEP</div>
+                  <div className="text-xs text-[#39313A]/70">Cotação real nas transportadoras</div>
                 </div>
                 <div>
                   <div className="text-sm font-bold text-[#7A3F51]">Multicanal Oficial</div>
@@ -570,7 +565,7 @@ export function Storefront({
                 Catálogo Oficial Bia Makes
               </h2>
               <p className="text-xs text-[#39313A]/70 mt-1 font-medium">
-                Cada produto exibe seu estoque disponível em tempo real, valor de frete embutido e links diretos das nossas redes.
+                Escolha sua categoria ou tom favorito e calcule o prazo exato para o seu CEP na sacola.
               </p>
             </div>
 
@@ -685,8 +680,10 @@ export function Storefront({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
             {filteredProducts.map((product) => {
-              const selectedVar = activeVariations[product.id] || product.variations[0];
-              const availableStock = product.physicalStock - product.reservedStock;
+              const productVariations = Array.isArray(product.variations) ? product.variations : [];
+              const productImages = Array.isArray(product.images) && product.images.length > 0 ? product.images : ["/logo.jpg"];
+              const selectedVar = activeVariations[product.id] || productVariations[0];
+              const availableStock = Math.max(0, (product.physicalStock || 0) - (product.reservedStock || 0));
               const isVarOutOfStock = selectedVar 
                 ? (typeof selectedVar.stock === 'number' ? selectedVar.stock <= 0 : false)
                 : availableStock <= 0;
@@ -697,9 +694,9 @@ export function Storefront({
               const openProductDetails = () => {
                 trackEvent("product_view", { product_sku: product.sku });
                 setQuickViewProduct(product);
-                setQuickViewVar(activeVariations[product.id] || product.variations?.[0]);
+                setQuickViewVar(activeVariations[product.id] || productVariations[0]);
+                setQuickViewQty(1);
                 setQuickViewImageIndex(0);
-                setCepResult(null);
                 setCepError('');
                 setQuickViewSelectedOption('pac');
               };
@@ -713,16 +710,16 @@ export function Storefront({
                   {/* Image Container */}
                   <div className="relative aspect-[4/3] bg-bia-offwhite overflow-hidden">
                     <ProductImage 
-                      src={product.images[0]} 
+                      src={productImages[0]} 
                       alt={product.name}
                       fill
                       className={`object-cover transition-all duration-500 ${
-                        product.images[1] ? 'group-hover:opacity-0' : 'group-hover:scale-105'
+                        productImages[1] ? 'group-hover:opacity-0' : 'group-hover:scale-105'
                       }`}
                     />
-                    {product.images[1] && (
+                    {productImages[1] && (
                       <ProductImage 
-                        src={product.images[1]} 
+                        src={productImages[1]} 
                         alt={`${product.name} — Textura / Swatch`}
                         fill
                         className="object-cover opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
@@ -791,7 +788,7 @@ export function Storefront({
                       </p>
 
                       {/* Seletor de Tom / Variação */}
-                      {product.variations.length > 0 && (
+                      {productVariations.length > 0 && (
                         <div className="mt-4 pt-3 border-t border-bia-nude/50">
                           <div className="flex items-center gap-1.5 mb-2 text-xs">
                             <span className="font-semibold text-bia-text/75">Tom:</span>
@@ -800,7 +797,7 @@ export function Storefront({
                             </span>
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            {product.variations.map((v) => {
+                            {productVariations.map((v) => {
                               const isCurrent = selectedVar?.id === v.id;
                               const isOutOfStock = v.stock <= 0;
                               return (
@@ -994,21 +991,6 @@ export function Storefront({
                   <span className="text-gray-500 font-normal text-xs">({quickViewProduct.reviewsCount} avaliações)</span>
                 </div>
               </div>
-
-              {/* Selos e Tags Dermatológicas */}
-              {quickViewProduct.tags && quickViewProduct.tags.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {quickViewProduct.tags.map((tag, i) => (
-                    <span
-                      key={i}
-                      className="px-3 py-1 rounded-full bg-[#FAF0F4] border border-[#E9D9CD] text-[#7A3F51] text-xs font-bold flex items-center gap-1.5 shadow-xs"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#C69A76]" />
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
 
             {/* 3. Descrição Completa */}
@@ -1041,6 +1023,7 @@ export function Storefront({
                         onClick={() => {
                           setQuickViewVar(v);
                           handleSelectVariation(quickViewProduct.id, v);
+                          setQuickViewQty((prev) => Math.max(1, Math.min(prev, Math.max(1, v.stock || 1))));
                         }}
                         className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-2 border transition-all cursor-pointer ${
                           isCurrent
@@ -1061,250 +1044,224 @@ export function Storefront({
               </div>
             )}
 
-            {/* 5. Preço e Valores */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-gradient-to-r from-[#FAF0F4] via-white to-[#EDE5F3] p-4 sm:p-5 rounded-2xl border border-[#E9D9CD] gap-4">
-              <div>
-                <span className="text-xs uppercase font-bold text-bia-marsala-dark block">
-                  Valor Unitário
-                </span>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-extrabold text-bia-marsala-dark">
-                    {formatCurrency(quickViewProduct.promoPrice || quickViewProduct.salePrice)}
-                  </span>
-                  {quickViewProduct.promoPrice && quickViewProduct.promoPrice < quickViewProduct.salePrice && (
-                    <span className="text-sm text-gray-500 line-through">
-                      {formatCurrency(quickViewProduct.salePrice)}
-                    </span>
-                  )}
-                </div>
-                <span className="text-xs text-gray-600 font-medium">
-                  ou 3x de {formatCurrency((quickViewProduct.promoPrice || quickViewProduct.salePrice) / 3)} sem juros
-                </span>
-              </div>
+            {/* 5. Preço, Seletor de Quantidade e Valores */}
+            {(() => {
+              const qvActiveVar = quickViewVar || activeVariations[quickViewProduct.id] || quickViewProduct.variations?.[0];
+              const qvMaxStock = qvActiveVar && typeof qvActiveVar.stock === 'number'
+                ? Math.max(0, qvActiveVar.stock)
+                : Math.max(0, quickViewProduct.physicalStock);
+              const qvUnitPrice = quickViewProduct.promoPrice || quickViewProduct.salePrice;
+              const qvSubtotal = qvUnitPrice * quickViewQty;
+              const qvQuotes = cepInfo
+                ? calculateCarrierQuotesByCep(cepInfo, quickViewQty, qvSubtotal, Boolean(quickViewProduct.freeShipping))
+                : [];
+              const activeCarrierId = selectedCartCarrierId || quickViewCarrierId;
+              const qvSelectedQuote = qvQuotes.find((q) => q.carrierId === activeCarrierId) || qvQuotes[0] || null;
+              const qvIsFreeEligible = Boolean(quickViewProduct.freeShipping) || qvSubtotal >= STORE_CONFIG.freeShippingThreshold;
 
-              <div className="sm:text-right bg-white/80 px-4 py-2.5 rounded-xl border border-[#E9D9CD]/80">
-                <span className="text-xs uppercase font-bold text-bia-rosegold-dark block">
-                  Frete Selecionado
-                </span>
-                {cepResult ? (
-                  <span className="text-base font-extrabold text-emerald-700">
-                    {cepResult[quickViewSelectedOption] === 0
-                      ? 'FRETE GRÁTIS'
-                      : formatCurrency(cepResult[quickViewSelectedOption])}
-                  </span>
-                ) : quickViewProduct.freeShipping || (quickViewProduct.promoPrice || quickViewProduct.salePrice) >= STORE_CONFIG.freeShippingThreshold ? (
-                  <span className="text-base font-extrabold text-emerald-700">
-                    FRETE GRÁTIS
-                  </span>
-                ) : (
-                  <span className="text-sm font-bold text-bia-marsala-dark">
-                    A calcular pelo CEP
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* 6. Calculadora de Frete por CEP */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF7F8] border border-[#E9D9CD] space-y-3">
-              <label className="block text-xs font-bold text-[#39313A] flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-[#9C5B6F]" />
-                <span className="text-sm">Calcular Frete e Escolher Modalidade de Envio:</span>
-              </label>
-              <div className="flex gap-2 max-w-md">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="Digite seu CEP (ex: 01310-100)"
-                  value={cepInput}
-                  onChange={(e) => handleSharedCepInputChange(e.target.value, quickViewProduct)}
-                  maxLength={9}
-                  className={`flex-1 px-4 py-2.5 text-xs bg-white rounded-xl border focus:outline-none shadow-xs ${
-                    cepError
-                      ? 'border-rose-400 focus:border-rose-500'
-                      : 'border-[#E9D9CD] focus:border-[#9C5B6F]'
-                  }`}
-                />
-                <button
-                  type="button"
-                  disabled={isCalculatingCep}
-                  onClick={() => handleCalculateCep(quickViewProduct)}
-                  className="px-5 py-2.5 bg-[#9C5B6F] text-white text-xs font-bold rounded-xl hover:bg-[#7A3F51] disabled:opacity-60 cursor-pointer shadow-sm transition-all"
-                >
-                  {isCalculatingCep ? 'Buscando...' : 'Calcular'}
-                </button>
-              </div>
-              {cepError && (
-                <p role="alert" className="text-xs font-semibold text-rose-600">
-                  {cepError}
-                </p>
-              )}
-              {cepResult && (
-                <div className="space-y-2 pt-2 border-t border-[#E9D9CD]/70 text-[#39313A]">
-                  <div className="font-bold text-xs text-[#7A3F51]">{cepResult.city}</div>
-                  
-                  {/* Radio Cards Clicáveis de Modalidades de Frete */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {/* PAC */}
-                    <div
-                      onClick={() => setQuickViewSelectedOption('pac')}
-                      className={`p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                        quickViewSelectedOption === 'pac'
-                          ? 'bg-[#FAF0F4] border-[#9C5B6F] ring-2 ring-[#9C5B6F]'
-                          : 'bg-white border-[#E9D9CD] hover:border-[#9C5B6F]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          quickViewSelectedOption === 'pac' ? 'border-[#9C5B6F]' : 'border-gray-300'
-                        }`}>
-                          {quickViewSelectedOption === 'pac' && <span className="w-2 h-2 rounded-full bg-[#9C5B6F]" />}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-[#39313A]">Correios PAC</div>
-                          <div className="text-[11px] text-gray-600">{cepResult.pacDays}</div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-bold text-emerald-700">
-                        {cepResult.pac === 0 ? 'GRÁTIS' : formatCurrency(cepResult.pac)}
+              return (
+                <>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-gradient-to-r from-[#FAF0F4] via-white to-[#EDE5F3] p-4 sm:p-5 rounded-2xl border border-[#E9D9CD] gap-4">
+                    <div>
+                      <span className="text-xs uppercase font-bold text-bia-marsala-dark block">
+                        Valor Unitário
                       </span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-extrabold text-bia-marsala-dark">
+                          {formatCurrency(qvUnitPrice)}
+                        </span>
+                        {quickViewProduct.promoPrice && quickViewProduct.promoPrice < quickViewProduct.salePrice && (
+                          <span className="text-sm text-gray-500 line-through">
+                            {formatCurrency(quickViewProduct.salePrice)}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-gray-600 font-medium block">
+                        ou 3x de {formatCurrency(qvUnitPrice / 3)} sem juros
+                      </span>
+                      {quickViewQty > 1 && (
+                        <span className="text-xs font-extrabold text-[#7A3F51] mt-1 block">
+                          Subtotal ({quickViewQty} un.): {formatCurrency(qvSubtotal)}
+                        </span>
+                      )}
                     </div>
 
-                    {/* SEDEX */}
-                    <div
-                      onClick={() => setQuickViewSelectedOption('sedex')}
-                      className={`p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                        quickViewSelectedOption === 'sedex'
-                          ? 'bg-[#FAF0F4] border-[#9C5B6F] ring-2 ring-[#9C5B6F]'
-                          : 'bg-white border-[#E9D9CD] hover:border-[#9C5B6F]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          quickViewSelectedOption === 'sedex' ? 'border-[#9C5B6F]' : 'border-gray-300'
-                        }`}>
-                          {quickViewSelectedOption === 'sedex' && <span className="w-2 h-2 rounded-full bg-[#9C5B6F]" />}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-[#39313A]">SEDEX Expresso</div>
-                          <div className="text-[11px] text-gray-600">{cepResult.sedexDays}</div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-bold text-[#7A3F51]">
-                        {formatCurrency(cepResult.sedex)}
+                    {/* Seletor de Quantidade (- 1 +) respeitando limite de estoque */}
+                    <div className="flex flex-col items-start sm:items-center gap-1">
+                      <span className="text-[11px] font-bold uppercase text-[#39313A]/75">
+                        Quantidade (Disp: {qvMaxStock} un)
                       </span>
+                      <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-[#E9D9CD] shadow-xs">
+                        <button
+                          type="button"
+                          onClick={() => setQuickViewQty((prev) => Math.max(1, prev - 1))}
+                          disabled={quickViewQty <= 1}
+                          className="p-1 rounded-full text-[#7A3F51] hover:bg-[#FAF0F4] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          aria-label="Diminuir quantidade"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-sm font-extrabold text-[#39313A] w-6 text-center">
+                          {quickViewQty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setQuickViewQty((prev) => Math.min(Math.max(1, qvMaxStock), prev + 1))}
+                          disabled={quickViewQty >= qvMaxStock || qvMaxStock <= 0}
+                          className="p-1 rounded-full text-[#7A3F51] hover:bg-[#FAF0F4] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          aria-label="Aumentar quantidade"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
 
-                    {/* Express */}
-                    <div
-                      onClick={() => setQuickViewSelectedOption('express')}
-                      className={`p-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                        quickViewSelectedOption === 'express'
-                          ? 'bg-[#FAF0F4] border-[#9C5B6F] ring-2 ring-[#9C5B6F]'
-                          : 'bg-white border-[#E9D9CD] hover:border-[#9C5B6F]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          quickViewSelectedOption === 'express' ? 'border-[#9C5B6F]' : 'border-gray-300'
-                        }`}>
-                          {quickViewSelectedOption === 'express' && <span className="w-2 h-2 rounded-full bg-[#9C5B6F]" />}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-[#39313A]">Express Bia Makes</div>
-                          <div className="text-[11px] text-gray-600">{cepResult.expressDays}</div>
-                        </div>
-                      </div>
-                      <span className="text-xs font-bold text-[#7A3F51]">
-                        {formatCurrency(cepResult.express)}
+                    <div className="sm:text-right bg-white/80 px-4 py-2.5 rounded-xl border border-[#E9D9CD]/80">
+                      <span className="text-xs uppercase font-bold text-bia-rosegold-dark block">
+                        Frete Selecionado
                       </span>
+                      {qvSelectedQuote ? (
+                        <div>
+                          <span className="text-base font-extrabold text-emerald-700 block">
+                            {qvSelectedQuote.customerPrice === 0
+                              ? 'FRETE GRÁTIS'
+                              : formatCurrency(qvSelectedQuote.customerPrice)}
+                          </span>
+                          <span className="text-[10px] font-semibold text-gray-500">
+                            {qvSelectedQuote.carrierName} ({qvSelectedQuote.deliveryDays})
+                          </span>
+                        </div>
+                      ) : qvIsFreeEligible ? (
+                        <span className="text-base font-extrabold text-emerald-700">
+                          FRETE GRÁTIS
+                        </span>
+                      ) : (
+                        <span className="text-sm font-bold text-bia-marsala-dark">
+                          A calcular pelo CEP
+                        </span>
+                      )}
                     </div>
                   </div>
-                </div>
-              )}
+
+                  {/* 6. Calculadora de Frete por CEP com as 4 Transportadoras Reais */}
+                  <div className="p-4 sm:p-5 rounded-2xl bg-[#FAF7F8] border border-[#E9D9CD] space-y-3">
+                    <label className="block text-xs font-bold text-[#39313A] flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-[#9C5B6F]" />
+                      <span className="text-sm">Calcular Frete e Escolher Modalidade de Envio:</span>
+                    </label>
+                    <div className="flex gap-2 max-w-md">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="Digite seu CEP (ex: 01310-100)"
+                        value={cepInput}
+                        onChange={(e) => handleSharedCepInputChange(e.target.value, quickViewProduct)}
+                        maxLength={9}
+                        className={`flex-1 px-4 py-2.5 text-xs bg-white rounded-xl border focus:outline-none shadow-xs ${
+                          cepError
+                            ? 'border-rose-400 focus:border-rose-500'
+                            : 'border-[#E9D9CD] focus:border-[#9C5B6F]'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        disabled={isCalculatingCep}
+                        onClick={() => handleCalculateCep(quickViewProduct)}
+                        className="px-5 py-2.5 bg-[#9C5B6F] text-white text-xs font-bold rounded-xl hover:bg-[#7A3F51] disabled:opacity-60 cursor-pointer shadow-sm transition-all"
+                      >
+                        {isCalculatingCep ? 'Buscando...' : 'Calcular'}
+                      </button>
+                    </div>
+                    {cepError && (
+                      <p role="alert" className="text-xs font-semibold text-rose-600">
+                        {cepError}
+                      </p>
+                    )}
+                    {cepInfo && qvQuotes.length > 0 && (
+                      <div className="space-y-2.5 pt-2 border-t border-[#E9D9CD]/70 text-[#39313A]">
+                        <div className="font-bold text-xs text-[#7A3F51]">
+                          📍 Entrega para {cepInfo.bairro ? `${cepInfo.bairro} — ` : ''}{cepInfo.localidade}/{cepInfo.uf} ({cepInfo.estimatedDaysLabel})
+                        </div>
+
+                        {/* Cards das 4 Transportadoras Reais */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {qvQuotes.map((quote) => {
+                            const isSelected = qvSelectedQuote?.carrierId === quote.carrierId;
+                            return (
+                              <div
+                                key={quote.carrierId}
+                                onClick={() => {
+                                  setQuickViewCarrierId(quote.carrierId);
+                                  setSelectedCartCarrierId(quote.carrierId);
+                                }}
+                                className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-[#FAF0F4] border-[#9C5B6F] ring-2 ring-[#9C5B6F]'
+                                    : 'bg-white border-[#E9D9CD] hover:border-[#9C5B6F]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                                    isSelected ? 'border-[#9C5B6F]' : 'border-gray-300'
+                                  }`}>
+                                    {isSelected && <span className="w-2 h-2 rounded-full bg-[#9C5B6F]" />}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-xs font-bold text-[#39313A]">
+                                        {quote.carrierName}
+                                      </span>
+                                      {quote.serviceLabel && (
+                                        <span className="px-1.5 py-0.5 rounded-full bg-[#FAF0F4] border border-[#E9D9CD] text-[9px] font-bold text-[#7A3F51]">
+                                          {quote.serviceLabel}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-gray-600">{quote.deliveryDays}</div>
+                                  </div>
+                                </div>
+
+                                <div className="text-right shrink-0">
+                                  {quote.isFreeForCustomer || quote.customerPrice === 0 ? (
+                                    <div className="flex flex-col items-end">
+                                      <span className="text-[10px] text-gray-400 line-through">
+                                        {formatCurrency(quote.companyCost)}
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">
+                                        FRETE GRÁTIS
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs font-extrabold text-[#7A3F51]">
+                                      {formatCurrency(quote.customerPrice)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+
+            {/* 7. Selo de Autenticidade ANVISA */}
+            <div className="p-3.5 rounded-2xl bg-bia-offwhite border border-bia-nude/80 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-bia-text/80">
+              <div className="flex items-center gap-1.5 font-bold text-emerald-700">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Regulamentado ANVISA & 100% Original</span>
+              </div>
+              <div className="flex items-center gap-4 text-xs">
+                <span><strong>SKU:</strong> {quickViewProduct.sku}</span>
+                <span><strong>Lote:</strong> {quickViewProduct.batch}</span>
+                <span><strong>Validade:</strong> {formatDateShort(quickViewProduct.expiryDate)}</span>
+              </div>
             </div>
 
-            {/* 7. Informações de Lote, ANVISA e Link Direto */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-2xl bg-bia-offwhite border border-bia-nude/80 text-xs space-y-1.5 text-bia-text/80">
-                <div className="flex items-center gap-1.5 font-bold text-emerald-700">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Regulamentado ANVISA & 100% Original</span>
-                </div>
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <span><strong>Lote:</strong> {quickViewProduct.batch}</span>
-                  <span><strong>Validade:</strong> {formatDateShort(quickViewProduct.expiryDate)}</span>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-[#FAF7F8] border border-[#E9D9CD] flex items-center justify-between">
-                <div className="text-xs">
-                  <span className="font-bold text-[#39313A] block">Link Direto c/ Estoque e Frete</span>
-                  <span className="text-gray-500 font-mono text-[11px]">/p/{quickViewProduct.sku}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleCopySocialLink(quickViewProduct.sku)}
-                    className="px-3 py-1.5 rounded-xl bg-white border border-[#E9D9CD] text-[#7A3F51] text-xs font-bold hover:bg-[#F5DDE5] flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>{copiedSku === quickViewProduct.sku ? 'Copiado!' : 'Copiar'}</span>
-                  </button>
-                  <Link
-                    href={`/p/${quickViewProduct.sku}`}
-                    className="px-3 py-1.5 rounded-xl bg-[#9C5B6F] text-white text-xs font-bold hover:bg-[#7A3F51] transition-colors"
-                  >
-                    Abrir
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* 8. Redes Conectadas */}
-            <div className="space-y-2 pt-2 border-t border-[#E9D9CD]/60">
-              <span className="text-xs font-bold uppercase text-gray-500 block">
-                Disponível também nas nossas Redes Conectadas:
-              </span>
-              <div className="flex flex-wrap gap-2.5">
-                {quickViewProduct.socialLinks?.instagramUrl && (
-                  <a
-                    href={quickViewProduct.socialLinks.instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackEvent("outbound_click", { target: "instagram", product_sku: quickViewProduct.sku })}
-                    className="px-4 py-2 rounded-xl bg-[#FAF0F4] border border-[#E9D9CD] text-[#7A3F51] text-xs font-bold hover:bg-[#F5DDE5] flex items-center gap-1.5 transition-colors"
-                  >
-                    <Instagram className="w-4 h-4 text-[#9C5B6F]" />
-                    <span>Instagram</span>
-                  </a>
-                )}
-                {quickViewProduct.socialLinks?.shopeeUrl && (
-                  <a
-                    href={quickViewProduct.socialLinks.shopeeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackEvent("outbound_click", { target: "shopee", product_sku: quickViewProduct.sku })}
-                    className="px-4 py-2 rounded-xl bg-orange-50 border border-orange-200 text-orange-800 text-xs font-bold hover:bg-orange-100 flex items-center gap-1.5 transition-colors"
-                  >
-                    <span>Shopee ({quickViewProduct.physicalStock - quickViewProduct.reservedStock} un)</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-                {quickViewProduct.socialLinks?.mercadoLivreUrl && (
-                  <a
-                    href={quickViewProduct.socialLinks.mercadoLivreUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => trackEvent("outbound_click", { target: "mercado_livre", product_sku: quickViewProduct.sku })}
-                    className="px-4 py-2 rounded-xl bg-yellow-50 border border-yellow-300 text-yellow-900 text-xs font-bold hover:bg-yellow-100 flex items-center gap-1.5 transition-colors"
-                  >
-                    <span>Mercado Livre</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
-            </div>
-
-            {/* 9. Botão Final: Adicionar à Sacola */}
+            {/* 8. Botão Final: Adicionar à Sacola */}
             <div className="pt-2">
               {(() => {
                 const activeVar = quickViewVar || activeVariations[quickViewProduct.id] || quickViewProduct.variations?.[0];
@@ -1315,7 +1272,7 @@ export function Storefront({
                 return (
                   <button
                     onClick={(e) => {
-                      const added = handleAddWithToast(quickViewProduct, activeVar, e);
+                      const added = handleAddWithToast(quickViewProduct, activeVar, e, quickViewQty);
                       if (added !== false) {
                         setQuickViewProduct(null);
                       }
@@ -1328,7 +1285,11 @@ export function Storefront({
                     }`}
                   >
                     <ShoppingBag className="w-5 h-5" />
-                    <span>{isQuickOutOfStock ? (activeVar ? 'Tom Esgotado' : 'Produto Esgotado') : 'Adicionar à Minha Sacola'}</span>
+                    <span>
+                      {isQuickOutOfStock
+                        ? (activeVar ? 'Tom Esgotado' : 'Produto Esgotado')
+                        : `Adicionar ${quickViewQty > 1 ? `${quickViewQty} un. ` : ''}à Minha Sacola`}
+                    </span>
                   </button>
                 );
               })()}
@@ -1340,8 +1301,14 @@ export function Storefront({
 
       {/* CART DRAWER (SLIDE-OVER) */}
       {isCartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm transition-opacity">
-          <div className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col justify-between border-l border-bia-nude animate-in slide-in-from-right duration-300">
+        <div
+          onClick={onCloseCart}
+          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm transition-opacity"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-md h-full shadow-2xl flex flex-col justify-between border-l border-bia-nude animate-in slide-in-from-right duration-300"
+          >
             
             {/* Header */}
             <div className="p-5 border-b border-bia-nude flex items-center justify-between bg-bia-offwhite">
@@ -1657,10 +1624,27 @@ export function Storefront({
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#C69A76] mb-3">Categorias</h4>
               <ul className="space-y-2 text-xs text-[#39313A]/80 font-medium">
-                <li>Bases Líquidas Matte HD</li>
-                <li>Batons & Lip Gloss Velvet</li>
-                <li>Paletas de Sombras Glamour</li>
-                <li>Pincéis & Acessórios Master</li>
+                {([
+                  { label: 'Bases Líquidas Matte HD (Rosto)', category: 'Rosto' as ProductCategory },
+                  { label: 'Batons & Lip Gloss Velvet (Lábios)', category: 'Lábios' as ProductCategory },
+                  { label: 'Paletas de Sombras Glamour (Olhos)', category: 'Olhos' as ProductCategory },
+                  { label: 'Pincéis & Acessórios Master', category: 'Pincéis & Acessórios' as ProductCategory },
+                  { label: 'Skincare & Tratamento Facial', category: 'Skincare' as ProductCategory },
+                ]).map((item) => (
+                  <li key={item.category}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(item.category);
+                        const el = document.getElementById('catalogo');
+                        el?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="hover:text-[#9C5B6F] hover:underline transition-colors cursor-pointer text-left"
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -1740,11 +1724,20 @@ export function Storefront({
         </div>
       )}
 
-      {/* BALÃO MODERNO DE CONFIRMAÇÃO NO CANTO INFERIOR DIREITO (AUTO-FECHA EM 1s) */}
+      {/* BALÃO MODERNO DE CONFIRMAÇÃO NO CANTO INFERIOR DIREITO (AUTO-FECHA EM 3,5s COM PAUSA NO HOVER) */}
       {addedSuccessModal && (
         <div
           role="status"
           aria-live="polite"
+          onMouseEnter={() => {
+            if (addedModalTimerRef.current) clearTimeout(addedModalTimerRef.current);
+          }}
+          onMouseLeave={() => {
+            if (addedModalTimerRef.current) clearTimeout(addedModalTimerRef.current);
+            addedModalTimerRef.current = setTimeout(() => {
+              setAddedSuccessModal(null);
+            }, 3500);
+          }}
           className="fixed bottom-5 right-5 z-50 w-[calc(100vw-2.5rem)] max-w-sm bg-white/95 backdrop-blur-md rounded-3xl p-4 sm:p-5 shadow-2xl border border-[#E9D9CD] animate-in fade-in slide-in-from-bottom-4 duration-200 space-y-3.5"
         >
           {/* Botão Fechar */}

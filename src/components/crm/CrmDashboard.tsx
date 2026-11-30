@@ -362,92 +362,86 @@ export function CrmDashboard({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         
         {/* Lado Esquerdo: Saudação e Ações Rápidas (7 colunas) */}
-        <div className="lg:col-span-7 bg-white p-6 sm:p-7 rounded-3xl border border-[#E9D9CD] shadow-sm flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-[#E9D9CD] shadow-xs flex flex-col justify-between space-y-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF0F4] text-[#7A3F51] text-xs font-bold border border-[#E9D9CD]">
-                <Radio className="w-3 h-3 text-emerald-500 animate-pulse" />
-                <span>Operação Ativa • Multi-Armazém</span>
-              </span>
-              <span className="text-xs text-gray-400">|</span>
-              <span className="text-xs text-gray-500 font-medium">Bia Makes ERP v2.4</span>
+            <div className="flex items-center gap-2 text-xs text-[#39313A]/70 font-medium">
+              <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
+              <span>Operação online</span>
+              <span className="text-[#E9D9CD]">•</span>
+              <span>Resumo diário</span>
             </div>
 
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#39313A] mt-2 tracking-tight">
-              {greeting}, Equipe Bia Makes! 👋
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#39313A] mt-2 tracking-tight">
+              {greeting}, equipe Bia Makes
             </h1>
-            <p className="text-xs sm:text-sm text-[#39313A]/70 mt-1 max-w-xl">
-              Cockpit comercial consolidado: acompanhe a evolução das vendas diárias, a esteira logística de expedição e a saúde do inventário.
+            <p className="text-xs sm:text-sm text-[#39313A]/70 mt-1 max-w-xl leading-relaxed">
+              Vendas confirmadas, fila de expedição e posição atual do estoque.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <button
               onClick={() => onNavigateTab("products")}
-              className="px-4 py-2 bg-[#7A3F51] hover:bg-[#5E303E] text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 bg-[#7A3F51] hover:bg-[#5E303E] text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Novo Produto</span>
+              <span>Novo produto</span>
             </button>
             <button
               onClick={() => {
                 window.dispatchEvent(new CustomEvent("biamakes-open-spotlight"));
               }}
-              className="px-3.5 py-2 bg-white hover:bg-gray-50 text-gray-600 border border-[#E9D9CD] rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-2xs"
-              title="Abrir Spotlight Command Palette"
+              className="px-3.5 py-2 bg-[#FAF7F8] hover:bg-[#FAF0F4] text-[#39313A] border border-[#E9D9CD] rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 cursor-pointer"
+              title="Abrir busca rápida (Ctrl+K)"
             >
-              <Search className="w-3.5 h-3.5 text-gray-400" />
-              <span>Comandos</span>
-              <kbd className="text-[10px] font-mono bg-[#FAF7F8] border border-[#E9D9CD] px-1.5 py-0.5 rounded text-gray-400">Ctrl+K</kbd>
+              <Search className="w-3.5 h-3.5 text-[#7A3F51]" />
+              <span>Busca rápida</span>
+              <kbd className="text-[10px] font-mono bg-white border border-[#E9D9CD] px-1.5 py-0.5 rounded text-[#39313A]/70">Ctrl+K</kbd>
             </button>
           </div>
         </div>
 
         {/* Lado Direito: Termômetro da Meta Mensal (5 colunas) */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-[#7A3F51] via-[#8B485C] to-[#9C5B6F] text-white p-6 sm:p-7 rounded-3xl shadow-md flex flex-col justify-between space-y-4 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full blur-2xl pointer-events-none" />
-
+        <div className="lg:col-span-5 bg-[#7A3F51] text-white p-6 rounded-2xl border border-[#5E303E] shadow-xs flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
-                <Target className="w-4 h-4 text-white" />
-              </div>
-              <span className="text-xs font-bold uppercase tracking-wider text-white/90">
-                Meta do Mês (Novembro/26)
+              <Target className="w-4 h-4 text-[#F5DDE5]" />
+              <span className="text-xs font-semibold text-white/90">
+                Meta mensal de vendas
               </span>
             </div>
-            <span className="text-xs font-extrabold bg-white/20 px-2.5 py-0.5 rounded-full border border-white/20">
+            <span className="text-xs font-bold tabular-nums bg-white/15 px-2.5 py-0.5 rounded-lg border border-white/15">
               {targetMetrics.progressPct}% atingido
             </span>
           </div>
 
           <div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            <div className="flex items-baseline justify-between tabular-nums">
+              <span className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {formatCurrency(targetMetrics.currentGross)}
               </span>
-              <span className="text-xs text-white/70">
-                Meta: {formatCurrency(targetMetrics.monthlyGoal)}
+              <span className="text-xs text-white/75">
+                de {formatCurrency(targetMetrics.monthlyGoal)}
               </span>
             </div>
 
-            {/* Barra de Progresso com Brilho */}
-            <div className="h-3 rounded-full bg-white/20 overflow-hidden mt-2 p-0.5 border border-white/20">
+            {/* Barra de Progresso */}
+            <div className="h-2.5 rounded-full bg-black/25 overflow-hidden mt-2.5">
               <div
                 style={{ width: `${targetMetrics.progressPct}%` }}
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-300 transition-all duration-700 shadow-sm"
+                className="h-full rounded-full bg-emerald-400 transition-all duration-500"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-xs border-t border-white/15 pt-3">
+          <div className="grid grid-cols-2 gap-2 text-xs border-t border-white/15 pt-3 tabular-nums">
             <div>
-              <span className="text-[10px] text-white/70 block uppercase font-medium">Falta Faturar:</span>
-              <span className="font-extrabold text-sm">{formatCurrency(targetMetrics.remaining)}</span>
+              <span className="text-[11px] text-white/70 block">Falta faturar</span>
+              <span className="font-bold text-sm">{formatCurrency(targetMetrics.remaining)}</span>
             </div>
             <div className="text-right">
-              <span className="text-[10px] text-white/70 block uppercase font-medium">Projeção de Fechamento:</span>
-              <span className="font-extrabold text-sm text-emerald-300">{formatCurrency(targetMetrics.projectedClose)}</span>
+              <span className="text-[11px] text-white/70 block">Ritmo projetado (30d)</span>
+              <span className="font-bold text-sm text-emerald-300">{formatCurrency(targetMetrics.projectedClose)}</span>
             </div>
           </div>
         </div>
@@ -455,93 +449,97 @@ export function CrmDashboard({
       </div>
 
       {/* 2. ESTEIRA DE EXPEDIÇÃO DO DIA (WORKFLOW / TO-DO OPERACIONAL) */}
-      <div className="bg-white p-5 rounded-3xl border border-[#E9D9CD] shadow-sm space-y-3">
+      <div className="bg-white p-6 rounded-2xl border border-[#E9D9CD] shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Truck className="w-4 h-4 text-[#9C5B6F]" />
-            <h3 className="font-serif text-sm font-bold text-[#39313A] uppercase tracking-wider">
-              Esteira de Expedição & Workflow Operacional
+            <Truck className="w-4 h-4 text-[#7A3F51]" />
+            <h3 className="font-display text-base font-bold text-[#39313A]">
+              Fila de expedição
             </h3>
           </div>
           <button
             onClick={() => onNavigateTab("orders")}
             className="text-xs font-bold text-[#7A3F51] hover:text-[#9C5B6F] flex items-center gap-1 cursor-pointer"
           >
-            <span>Ver Central de Pedidos</span>
+            <span>Abrir pedidos</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 tabular-nums">
           
-          {/* 1. Aguardando Pagamento */}
+          {/* Aguardando Pagamento */}
           <button
             onClick={() => onNavigateTab("orders")}
-            className="p-3.5 rounded-2xl bg-[#FAF7F8] hover:bg-[#FAF0F4] border border-[#E9D9CD] text-left transition-all cursor-pointer group"
+            className="p-4 rounded-xl bg-[#FAF7F8] hover:bg-[#FAF0F4] border border-[#E9D9CD] text-left transition-colors cursor-pointer"
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">1. Pendente</span>
-            <div className="text-xl font-extrabold text-[#39313A] mt-1">
-              {workflowCounters.pending.count} pedidos
+            <span className="text-xs font-semibold text-[#39313A]/70 block">Aguardando pagto</span>
+            <div className="text-xl font-bold text-[#39313A] mt-1">
+              {workflowCounters.pending.count}
             </div>
-            <span className="text-[10px] text-gray-500 font-medium block mt-0.5">
+            <span className="text-[11px] text-[#39313A]/60 font-medium block mt-0.5">
               {formatCurrency(workflowCounters.pending.total)}
             </span>
           </button>
 
-          {/* 2. Prontos para Embalar (PAGO) */}
+          {/* Prontos para Embalar (PAGO) */}
           <button
             onClick={() => onNavigateTab("orders")}
-            className="p-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100/70 border border-amber-300 text-left transition-all cursor-pointer relative group"
+            className="p-4 rounded-xl bg-[#FAF7F8] hover:bg-amber-50/60 border border-amber-300 text-left transition-colors cursor-pointer relative"
           >
-            <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 block">2. Prontos p/ Embalar</span>
-            <div className="text-xl font-extrabold text-amber-900 mt-1">
-              {workflowCounters.paid.count} pagos
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-amber-900 block">Prontos p/ embalar</span>
+              {workflowCounters.paid.count > 0 && (
+                <span className="w-2 h-2 rounded-full bg-amber-500" />
+              )}
             </div>
-            <span className="text-[10px] text-amber-800 font-bold block mt-0.5">
-              Ação Imediata ⚡
+            <div className="text-xl font-bold text-amber-900 mt-1">
+              {workflowCounters.paid.count}
+            </div>
+            <span className="text-[11px] text-amber-800 font-semibold block mt-0.5">
+              Pagos aguardando envio
             </span>
           </button>
 
-          {/* 3. Em Separação na Bancada */}
+          {/* Em Separação na Bancada */}
           <button
             onClick={() => onNavigateTab("orders")}
-            className="p-3.5 rounded-2xl bg-purple-50/50 hover:bg-purple-100/50 border border-purple-200 text-left transition-all cursor-pointer group"
+            className="p-4 rounded-xl bg-[#FAF7F8] hover:bg-[#FAF0F4] border border-[#E9D9CD] text-left transition-colors cursor-pointer"
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600 block">3. Em Separação</span>
-            <div className="text-xl font-extrabold text-purple-900 mt-1">
-              {workflowCounters.separation.count} pedidos
+            <span className="text-xs font-semibold text-[#39313A]/70 block">Em separação</span>
+            <div className="text-xl font-bold text-[#39313A] mt-1">
+              {workflowCounters.separation.count}
             </div>
-            <span className="text-[10px] text-purple-700 font-medium block mt-0.5">
-              Na mesa de montagem
+            <span className="text-[11px] text-[#39313A]/60 font-medium block mt-0.5">
+              Na bancada de montagem
             </span>
           </button>
 
-          {/* 4. Despachados / Em Trânsito */}
+          {/* Despachados / Em Trânsito */}
           <button
             onClick={() => onNavigateTab("orders")}
-            className="p-3.5 rounded-2xl bg-blue-50/50 hover:bg-blue-100/50 border border-blue-200 text-left transition-all cursor-pointer group"
+            className="p-4 rounded-xl bg-[#FAF7F8] hover:bg-[#FAF0F4] border border-[#E9D9CD] text-left transition-colors cursor-pointer"
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">4. Em Trânsito</span>
-            <div className="text-xl font-extrabold text-blue-900 mt-1">
-              {workflowCounters.shipped.count} envios
+            <span className="text-xs font-semibold text-[#39313A]/70 block">Em trânsito</span>
+            <div className="text-xl font-bold text-[#39313A] mt-1">
+              {workflowCounters.shipped.count}
             </div>
-            <span className="text-[10px] text-blue-700 font-medium block mt-0.5">
-              Com rastreio ativo
+            <span className="text-[11px] text-[#39313A]/60 font-medium block mt-0.5">
+              Postados nas transportadoras
             </span>
           </button>
 
-          {/* 5. Entregues / Concluídos */}
+          {/* Entregues / Concluídos */}
           <button
             onClick={() => onNavigateTab("orders")}
-            className="p-3.5 rounded-2xl bg-emerald-50/50 hover:bg-emerald-100/50 border border-emerald-200 text-left transition-all cursor-pointer col-span-2 sm:col-span-1 group"
+            className="p-4 rounded-xl bg-[#FAF7F8] hover:bg-emerald-50/50 border border-[#E9D9CD] text-left transition-colors cursor-pointer col-span-2 sm:col-span-1"
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 block">5. Concluídos</span>
-            <div className="text-xl font-extrabold text-emerald-900 mt-1">
-              {workflowCounters.delivered.count} entregues
+            <span className="text-xs font-semibold text-emerald-800 block">Concluídos</span>
+            <div className="text-xl font-bold text-emerald-800 mt-1">
+              {workflowCounters.delivered.count}
             </div>
-            <span className="text-[10px] text-emerald-700 font-medium block mt-0.5">
-              Finalizados com sucesso
+            <span className="text-[11px] text-emerald-700/80 font-medium block mt-0.5">
+              Entregues aos clientes
             </span>
           </button>
 
@@ -771,11 +769,11 @@ export function CrmDashboard({
                 </div>
               </div>
 
-              <div className="text-right shrink-0">
+              <div className="text-right shrink-0 tabular-nums">
                 <span className="font-extrabold text-xs text-[#7A3F51] block">
                   {formatCurrency(p.sellingPrice)}
                 </span>
-                <span className="inline-block px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                   Margem: {p.unitMargin}%
                 </span>
               </div>
@@ -785,28 +783,28 @@ export function CrmDashboard({
       </div>
 
       {/* 5. CENTRAL UNIFICADA DE RISCO (RUPTURA DE ESTOQUE & ANVISA) */}
-      <div className="bg-white p-6 sm:p-7 rounded-3xl border border-[#E9D9CD] shadow-sm space-y-4">
+      <div className="bg-white p-6 rounded-2xl border border-[#E9D9CD] shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-5 h-5 text-amber-600" />
             <div>
-              <h3 className="font-serif text-lg font-bold text-[#39313A]">
-                Central Unificada de Riscos (Estoque de Segurança & ANVISA)
+              <h3 className="font-display text-lg font-bold text-[#39313A]">
+                Alertas de estoque e validade ANVISA
               </h3>
               <p className="text-xs text-gray-500">
                 Itens com estoque abaixo do limite de segurança ou prazo de validade inferior a 90 dias.
               </p>
             </div>
           </div>
-          <span className="text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-full">
-            {riskAlerts.length} alertas prioritários
+          <span className="text-xs font-bold tabular-nums bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1 rounded-full">
+            {riskAlerts.length} {riskAlerts.length === 1 ? "alerta" : "alertas"}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {riskAlerts.length === 0 ? (
-            <div className="col-span-4 p-6 text-center text-xs text-emerald-700 bg-emerald-50 rounded-2xl border border-emerald-200 font-semibold">
-              🎉 Nenhum risco operacional no momento. Todos os estoques e validades estão regulares!
+            <div className="col-span-4 p-6 text-center text-xs text-emerald-800 bg-emerald-50/70 rounded-xl border border-emerald-200 font-semibold">
+              Nenhum risco operacional no momento. Todos os estoques e validades estão regulares.
             </div>
           ) : (
             riskAlerts.map((alt, idx) => (

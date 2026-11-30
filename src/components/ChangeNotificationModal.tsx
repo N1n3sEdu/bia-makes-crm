@@ -17,6 +17,64 @@ export interface SystemChangeLogItem {
 // Histórico de alterações estruturado para exibição do usuário eduardo.nunes
 export const SYSTEM_CHANGE_LOGS: SystemChangeLogItem[] = [
   {
+    id: "change-2026-11-27-44",
+    timestamp: "2026-11-27T17:34:00-03:00",
+    title: "Módulo Financeiro Refatorado com Metodologia Unslop (9 Passes & Livro-Razão Editorial)",
+    description: `1. Arquitetura Enxuta em 4 Blocos (Pass 1 & 6): Eliminada a repetição de gráficos (6 torres e donut duplicado), estruturando o painel em: Cabeçalho/Período, Equação de Resultado (3 Hero KPIs), Grid Assimétrico 7/5 (DRE Livro-Razão com barra única empilhada + Desempenho por Canal e Evolução 12M) e Extrato Auditável.
+2. Drenagem de Ruído Visual (Pass 2, 3 & 4): Removidos blobs decorativos nos cantos, ícones repetidos em cada linha do DRE (substituídos por filetes semânticos de 3px) e badges estáticos sem função, reservando superfície esmeralda exclusivamente ao Lucro Líquido no Bolso.
+3. Tipografia Tabular & Raios Aninhados (Pass 5, 7, 8 & 9): Aplicado tabular-nums em 100% dos valores monetários, percentuais e tabelas, raios matemáticos (rounded-2xl -> rounded-xl -> rounded-lg) e reconciliação centavo por centavo no rodapé do extrato.`,
+    filesModified: ["src/components/crm/FinancialManager.tsx"],
+    reversalGuide: "Reverter src/components/crm/FinancialManager.tsx via git.",
+  },
+  {
+    id: "change-2026-11-27-43",
+    timestamp: "2026-11-27T17:26:00-03:00",
+    title: "Aplicação da Skill Unslop (9 Passes de Design & Tipografia Tabular) na Vitrine e Dashboard",
+    description: `1. Tipografia Tabular & Motion Disciplinado (globals.css): Aplicado font-variant-numeric: tabular-nums em todas as tabelas e indicadores numéricos, além de suporte a prefers-reduced-motion.
+2. Unslop na Vitrine B2C (Storefront.tsx & Navigation.tsx): Removidos blobs decorativos blur-3xl, ícone Sparkles pulsante no topo e clichê de palavra única destacada com sublinhado ondulado no Hero, substituídos por direção editorial sóbria da marca.
+3. Unslop nos Frames do Dashboard (CrmDashboard.tsx): Corrigida classe py-0.2 para py-0.5, removidos emojis decorativos (👋, ⚡, 🎉) e fundos arco-íris na fila de expedição, aplicando raios aninhados (rounded-2xl -> rounded-xl) e alinhamento numérico tabular.`,
+    filesModified: [
+      "src/app/globals.css",
+      "src/components/Navigation.tsx",
+      "src/components/storefront/Storefront.tsx",
+      "src/components/crm/CrmDashboard.tsx",
+    ],
+    reversalGuide: "Reverter o Registro #043 via git revert HEAD.",
+  },
+  {
+    id: "change-2026-11-27-41",
+    timestamp: "2026-11-27T16:53:00-03:00",
+    title: "Revisão Geral B2C: Quick View Limpo Focado em Conversão, Validação de Cartão no Checkout e Sacola/Toast Interativos",
+    description: `1. Quick View Limpo & Unificado (Storefront.tsx): Removidos links de saída (Shopee/ML) e tags do modal para focar 100% na compra interna, com seletor de quantidade (- 1 +) e transportadora sincronizada com a sacola.
+2. Validação Completa de Cartão de Crédito (CheckoutModal.tsx): Bloqueia confirmação na Etapa 2 se o cartão não tiver 16 dígitos, titular >= 3 caracteres, validade MM/AA vigente ou CVV de 3-4 dígitos, exibindo erro visual paymentError.
+3. UX da Sacola, Toast (3,5s com pausa no hover) e Rodapé Interativo: Fechamento da sacola e modais via tecla ESC ou clique no backdrop; categorias do rodapé clicáveis filtrando o catálogo.`,
+    filesModified: [
+      "src/components/storefront/Storefront.tsx",
+      "src/components/storefront/CheckoutModal.tsx",
+      "src/app/p/[sku]/page.tsx",
+    ],
+    reversalGuide: "Reverter o Registro #041 via git revert HEAD.",
+  },
+  {
+    id: "change-2026-11-27-40",
+    timestamp: "2026-11-27T16:48:00-03:00",
+    title: "Pacote Completo: UX B2C (Seletor Qtd & 4 Transportadoras), Sincronia Catálogo-Kardex, Abas Admin e CSV Upsert",
+    description: `1. Loja Virtual B2C: Toast de confirmação ajustado para 4 segundos; seletor de quantidade (- 1 +) no Quick View e em /p/[sku] recalculando subtotal e frete; Quick View padronizado com os 4 cards reais de transportadoras (Jadlog, PAC, Loggi e SEDEX).
+2. Catálogo & Kardex: Estoque Físico Central calculado automaticamente pela soma dos tons quando a categoria possui variações; suporte à 2ª imagem (Textura/Hover) e tags; validação de SKU único, salePrice > 0, dígito verificador EAN-13 (GTIN-13) e registro automático de AJUSTE no Kardex ao editar estoque.
+3. Admin, Spotlight & Planilhas CSV: Abas "Importar & Exportar" e "Usuários & Perfis" na barra principal e menu do usuário; proteção RBAC por senha no prefixo @ do Spotlight; importação CSV com autodetecção de ";" ou ",", decimais pt-BR e Upsert por SKU integrado ao Kardex.`,
+    filesModified: [
+      "src/components/storefront/Storefront.tsx",
+      "src/app/p/[sku]/page.tsx",
+      "src/components/crm/ProductsManager.tsx",
+      "src/components/crm/ImportExportManager.tsx",
+      "src/context/BiaMakesContext.tsx",
+      "src/app/admin/page.tsx",
+      "src/components/Navigation.tsx",
+      "src/components/CommandMenuSpotlight.tsx",
+    ],
+    reversalGuide: "Reverter o commit do Registro #040 via git revert HEAD.",
+  },
+  {
     id: "change-2026-11-12-24",
     timestamp: "2026-11-12T14:15:00-03:00",
     title: "Frete Zerado em Branco & Cálculo Automático por CEP na Sacola",

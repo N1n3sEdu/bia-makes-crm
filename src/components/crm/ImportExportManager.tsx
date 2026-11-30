@@ -9,10 +9,59 @@ import {
   FileCheck 
 } from "lucide-react";
 import { Product, ProductCategory } from "@/types";
+import { hasVariations, ensureValidEan13 } from "./ProductsManager";
 
 interface ImportExportManagerProps {
   products: Product[];
   onImportProducts: (imported: Product[]) => void;
+}
+
+const VALID_CATEGORIES: ProductCategory[] = [
+  "Rosto",
+  "Lábios",
+  "Olhos",
+  "Pincéis & Acessórios",
+  "Skincare",
+  "Kits de Presente",
+  "Box Fechado",
+];
+
+function sanitizeCsvCell(value: unknown): string {
+  const str = String(value ?? "").replace(/"/g, '""');
+  return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+}
+
+function detectCsvDelimiter(headerLine: string): "," | ";" {
+  let commas = 0;
+  let semicolons = 0;
+  let inQuotes = false;
+  for (let i = 0; i < headerLine.length; i++) {
+    const ch = headerLine[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (!inQuotes) {
+      if (ch === ",") commas++;
+      if (ch === ";") semicolons++;
+    }
+  }
+  return semicolons > commas ? ";" : ",";
+}
+
+function parseFlexibleDecimal(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback;
+  const cleaned = raw.replace(/[R$\s"]/gi, "").trim();
+  if (!cleaned) return fallback;
+
+  let normalized = cleaned;
+  if (cleaned.includes(",") && cleaned.includes(".")) {
+    // Ex: 1.234,56 -> 1234.56
+    normalized = cleaned.replace(/\./g, "").replace(",", ".");
+  } else if (cleaned.includes(",")) {
+    // Ex: 28,50 -> 28.50
+    normalized = cleaned.replace(",", ".");
+  }
+  const num = parseFloat(normalized);
+  return Number.isFinite(num) && num >= 0 ? Number(num.toFixed(2)) : fallback;
 }
 
 function downloadCsvFile(filename: string, content: string) {
@@ -27,7 +76,7 @@ function downloadCsvFile(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-function parseCsvLine(line: string): string[] {
+function parseCsvLine(line: string, delimiter: "," | ";" = ","): string[] {
   const result: string[] = [];
   let current = "";
   let inQuotes = false;
@@ -40,7 +89,7 @@ function parseCsvLine(line: string): string[] {
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (ch === "," && !inQuotes) {
+    } else if (ch === delimiter && !inQuotes) {
       result.push(current.trim());
       current = "";
     } else {
@@ -71,22 +120,23 @@ export function ImportExportManager({
     downloadCsvFile("modelo_importacao_bia_makes.csv", headers + sampleRows);
   };
 
-  // Export current catalog to CSV
+  // Export current catalog to CSV (sanitizado contra Formula Injection)
   const handleExportCurrent = () => {
     const headers = "Nome,SKU,EAN,Categoria,Marca,PrecoCusto,PrecoVenda,EstoqueDisponivel,Lote,Validade\n";
     const rows = products.map(p => {
-      return `"${p.name.replace(/"/g, '""')}","${p.sku}","${p.ean}","${p.category}","${p.brand}",${p.costPrice},${p.salePrice},${p.physicalStock},"${p.batch}","${p.expiryDate}"`;
+      return `"${sanitizeCsvCell(p.name)}","${sanitizeCsvCell(p.sku)}","${sanitizeCsvCell(p.ean)}","${sanitizeCsvCell(p.category)}","${sanitizeCsvCell(p.brand)}",${p.costPrice},${p.salePrice},${p.physicalStock},"${sanitizeCsvCell(p.batch)}","${sanitizeCsvCell(p.expiryDate)}"`;
     }).join("\n");
 
     downloadCsvFile(`estoque_bia_makes_${new Date().toISOString().slice(0, 10)}.csv`, headers + rows);
   };
 
-  // Handle File Input
+  // Handle File Input (com autodetecção de `,` ou `;`, decimais com vírgula e variações condicionais)
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const uploaded = e.target.files?.[0];
     if (!uploaded) return;
 
     setFile(uploaded);
+    setImportStatus(null);
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = event.target?.result as string;
@@ -96,30 +146,42 @@ export function ImportExportManager({
         return;
       }
 
+      const delimiter = detectCsvDelimiter(lines[0]);
+
       // Parse rows as preview
       const parsedRows: Product[] = lines.slice(1).map((line, idx) => {
-        const parts = parseCsvLine(line);
-        const sku = parts[1] || `SKU-${idx}`;
-        const physicalStock = parseInt(parts[7], 10) || 10;
+        const parts = parseCsvLine(line, delimiter);
+        const sku = (parts[1] || `BM-IMP-${idx + 1}`).trim().toUpperCase();
+        const rawCategory = (parts[3] || "").trim() as ProductCategory;
+        const category: ProductCategory = VALID_CATEGORIES.includes(rawCategory)
+          ? rawCategory
+          : "Rosto";
+        const physicalStock = Math.max(0, parseInt(parts[7], 10) || 10);
+        const costPrice = parseFlexibleDecimal(parts[5], 20.0);
+        const salePrice = Math.max(0.01, parseFlexibleDecimal(parts[6], 59.9));
+        const imageCandidate = (parts[12] || "").trim() || "/logo.jpg";
+
         return {
           id: `imp-${Date.now()}-${idx}`,
-          name: parts[0] || "Sem Nome",
+          name: (parts[0] || "Sem Nome").trim(),
           sku,
-          ean: parts[2] || "7890000000000",
-          category: (parts[3] as ProductCategory) || "Rosto",
-          brand: parts[4] || "Bia Makes",
-          costPrice: parseFloat(parts[5]) || 20.0,
-          salePrice: parseFloat(parts[6]) || 59.90,
-          shippingValue: 0,
+          ean: ensureValidEan13(parts[2] || ""),
+          category,
+          brand: (parts[4] || "Bia Makes").trim(),
+          costPrice,
+          salePrice,
+          shippingValue: 12.9,
           freeShipping: false,
           physicalStock,
           reservedStock: 0,
-          minStock: parseInt(parts[8], 10) || 5,
-          batch: parts[9] || "LT-IMP",
-          expiryDate: parts[10] || "2027-12-31",
-          description: parts[11] || "Produto importado via planilha.",
-          images: ["https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&auto=format&fit=crop&q=80"],
-          variations: [{ id: `v-${Date.now()}-${idx}`, name: "Padrão", colorHex: "#E9D9CD", sku, stock: physicalStock }],
+          minStock: Math.max(0, parseInt(parts[8], 10) || 5),
+          batch: (parts[9] || "LT-IMP").trim(),
+          expiryDate: (parts[10] || "2027-12-31").trim(),
+          description: (parts[11] || "Produto importado via planilha CSV.").trim(),
+          images: [imageCandidate],
+          variations: hasVariations(category)
+            ? [{ id: `v-${Date.now()}-${idx}`, name: "Padrão", colorHex: "#E9D9CD", sku: `${sku}-T01`, stock: physicalStock }]
+            : [],
           socialLinks: { embedStockAndShipping: true },
           rating: 5.0,
           reviewsCount: 0
@@ -131,11 +193,16 @@ export function ImportExportManager({
     reader.readAsText(uploaded);
   };
 
-  // Confirm Import
+  // Confirm Import (Upsert por SKU)
   const handleConfirmImport = () => {
     if (previewData.length === 0) return;
+    const existingSkuSet = new Set(products.map((p) => p.sku.trim().toLowerCase()));
+    const updatedCount = previewData.filter((p) => existingSkuSet.has(p.sku.trim().toLowerCase())).length;
+    const createdCount = previewData.length - updatedCount;
     onImportProducts(previewData);
-    setImportStatus(`Sucesso! ${previewData.length} produtos importados com êxito para o banco de dados.`);
+    setImportStatus(
+      `Sucesso! ${previewData.length} itens processados (${createdCount} novos cadastros e ${updatedCount} atualizados por SKU) com registro no Kardex.`
+    );
     setPreviewData([]);
     setFile(null);
   };
@@ -215,7 +282,7 @@ export function ImportExportManager({
                 {file ? file.name : "Clique para selecionar o arquivo CSV"}
               </div>
               <div className="text-[10px] text-gray-400">
-                Formato suportado: .csv (separado por vírgula)
+                Formato suportado: .csv (separado por vírgula &quot;,&quot; ou ponto e vírgula &quot;;&quot; do Excel)
               </div>
             </label>
           </div>

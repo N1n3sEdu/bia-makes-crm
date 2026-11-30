@@ -73,7 +73,7 @@ interface BiaMakesContextType {
   addUser: (newUser: SystemUser) => void;
   updateUser: (updated: SystemUser) => void;
   deleteUser: (id: string) => void;
-  addToCart: (product: Product, variation?: ProductVariation, openCart?: boolean) => boolean;
+  addToCart: (product: Product, variation?: ProductVariation, openCart?: boolean, quantity?: number) => boolean;
   updateCartQuantity: (index: number, quantity: number) => void;
   removeFromCart: (index: number) => void;
   addProduct: (newProduct: Product) => void;
@@ -105,16 +105,41 @@ const STORAGE_KEYS = {
   CART: "biamakes_cart_v2",
   UPDATED_AT: "biamakes_state_updated_at_v4",
   LEGACY_CLEANED: "biamakes_legacy_cleaned_v4",
-  MAINTENANCE_MODE: "biamakes_maintenance_mode_v1",
-  MAINTENANCE_MESSAGE: "biamakes_maintenance_message_v1",
+  MAINTENANCE_MODE: "biamakes_maintenance_mode_v2",
+  MAINTENANCE_MESSAGE: "biamakes_maintenance_message_v2",
 };
 
 const sanitizeProducts = (prods: Product[]): Product[] => {
   if (!Array.isArray(prods)) return [];
-  return prods.map((p) => ({
-    ...p,
-    reservedStock: 0,
-  }));
+  return prods
+    .filter((p): p is Product => Boolean(p && typeof p === "object"))
+    .map((p, idx) => ({
+      ...p,
+      id: p.id || `prod-${idx}`,
+      name: p.name || "Produto Bia Makes",
+      sku: p.sku || `BM-SKU-${idx}`,
+      ean: p.ean || "7890000000000",
+      category: p.category || "Rosto",
+      brand: p.brand || "Bia Makes",
+      costPrice: Number(p.costPrice) || 0,
+      salePrice: Number(p.salePrice) || 0,
+      physicalStock: Math.max(0, Number(p.physicalStock) || 0),
+      reservedStock: 0,
+      minStock: Math.max(0, Number(p.minStock) || 0),
+      shippingValue: Number(p.shippingValue) || 0,
+      batch: p.batch || "LT2026",
+      expiryDate: p.expiryDate || "2027-12-31",
+      description: p.description || "",
+      images:
+        Array.isArray(p.images) && p.images.length > 0 && p.images[0]
+          ? p.images
+          : ["/logo.jpg"],
+      variations: Array.isArray(p.variations) ? p.variations : [],
+      socialLinks: p.socialLinks || { embedStockAndShipping: true },
+      tags: Array.isArray(p.tags) ? p.tags : [],
+      rating: Number(p.rating) || 5.0,
+      reviewsCount: Number(p.reviewsCount) || 0,
+    }));
 };
 
 export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
@@ -389,10 +414,11 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
           setChannels(data.channels);
           localStorage.setItem(STORAGE_KEYS.CHANNELS, JSON.stringify(data.channels));
         }
-        if (typeof data.maintenanceMode === "boolean") {
-          isMaintenanceModeRef.current = data.maintenanceMode;
-          setIsMaintenanceMode(data.maintenanceMode);
-          localStorage.setItem(STORAGE_KEYS.MAINTENANCE_MODE, JSON.stringify(data.maintenanceMode));
+        // Só altera o modo manutenção vindo do servidor se for explicitamente false (destrava clientes)
+        if (data.maintenanceMode === false) {
+          isMaintenanceModeRef.current = false;
+          setIsMaintenanceMode(false);
+          localStorage.setItem(STORAGE_KEYS.MAINTENANCE_MODE, "false");
         }
         if (typeof data.maintenanceMessage === "string") {
           maintenanceMessageRef.current = data.maintenanceMessage;
@@ -424,6 +450,10 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
   // Load persisted state from localStorage (com limpeza única somente de chaves antigas v1/v2/v3)
   useEffect(() => {
     try {
+      // Remove qualquer flag de manutenção presa da versão v1 que travava na tela da logo
+      localStorage.removeItem("biamakes_maintenance_mode_v1");
+      localStorage.removeItem("biamakes_maintenance_message_v1");
+
       if (!localStorage.getItem(STORAGE_KEYS.LEGACY_CLEANED)) {
         localStorage.removeItem("biamakes_orders_v2");
         localStorage.removeItem("biamakes_orders_v3");
@@ -504,14 +534,10 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
       const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
       if (savedCart) setCart(JSON.parse(savedCart));
 
-      const savedMaint = localStorage.getItem(STORAGE_KEYS.MAINTENANCE_MODE);
-      if (savedMaint !== null) {
-        try {
-          const parsedMaint = JSON.parse(savedMaint);
-          isMaintenanceModeRef.current = parsedMaint;
-          setIsMaintenanceMode(parsedMaint);
-        } catch {}
-      }
+      // Garante que a loja sempre inicie aberta (destrava qualquer estado residual de manutenção)
+      localStorage.removeItem(STORAGE_KEYS.MAINTENANCE_MODE);
+      isMaintenanceModeRef.current = false;
+      setIsMaintenanceMode(false);
 
       const savedMsg = localStorage.getItem(STORAGE_KEYS.MAINTENANCE_MESSAGE);
       if (savedMsg) {
@@ -735,8 +761,15 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
     setUsers((prev) => prev.filter((u) => u.id !== id || u.isMaster));
   };
 
-  // Cart Actions com validação estrita de estoque por tom/variação
-  const addToCart = (product: Product, variation?: ProductVariation, openCart: boolean = true): boolean => {
+  // Cart Actions com validação estrita de estoque por tom/variação e suporte a quantidade
+  const addToCart = (
+    product: Product,
+    variation?: ProductVariation,
+    openCart: boolean = true,
+    quantity: number = 1
+  ): boolean => {
+    const qtyToAdd = Math.max(1, Math.floor(Number(quantity) || 1));
+
     // Buscar produto e variação mais atualizados do estado
     const currentProd = products.find((p) => p.id === product.id) || product;
     const currentVar = variation
@@ -759,8 +792,14 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
         item.selectedVariation?.id === currentVar?.id
     );
 
-    if (existingItem && existingItem.quantity >= availableStock) {
+    const currentInCart = existingItem ? existingItem.quantity : 0;
+    if (currentInCart >= availableStock) {
       alert(`Você já adicionou a quantidade máxima disponível (${availableStock} un.) para o tom "${currentVar?.name || currentProd.name}".`);
+      return false;
+    }
+
+    if (currentInCart + qtyToAdd > availableStock) {
+      alert(`Estoque insuficiente para adicionar ${qtyToAdd} un. Restam apenas ${availableStock - currentInCart} un. disponíveis para "${currentVar?.name || currentProd.name}".`);
       return false;
     }
 
@@ -779,11 +818,18 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
         const updated = [...prev];
         updated[existingIndex] = {
           ...updated[existingIndex],
-          quantity: currentQty + 1,
+          quantity: Math.min(availableStock, currentQty + qtyToAdd),
         };
         return updated;
       } else {
-        return [...prev, { product: currentProd, selectedVariation: currentVar, quantity: 1 }];
+        return [
+          ...prev,
+          {
+            product: currentProd,
+            selectedVariation: currentVar,
+            quantity: Math.min(availableStock, qtyToAdd),
+          },
+        ];
       }
     });
 
@@ -793,7 +839,7 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
     const itemPrice = currentProd.promoPrice || currentProd.salePrice;
     trackEvent("add_to_cart", {
       product_sku: currentProd.sku,
-      value_cents: Math.round(itemPrice * 100),
+      value_cents: Math.round(itemPrice * qtyToAdd * 100),
     });
     return true;
   };
@@ -855,7 +901,34 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateProduct = (updated: Product) => {
-    const nextProducts = productsRef.current.map((p) => (p.id === updated.id ? updated : p));
+    const cleanUpdated: Product = { ...updated, reservedStock: 0 };
+    const prevProduct = productsRef.current.find((p) => p.id === cleanUpdated.id);
+    const nextProducts = productsRef.current.map((p) =>
+      p.id === cleanUpdated.id ? cleanUpdated : p
+    );
+
+    if (prevProduct && prevProduct.physicalStock !== cleanUpdated.physicalStock) {
+      const diff = cleanUpdated.physicalStock - prevProduct.physicalStock;
+      const adjustMov: StockMovement = {
+        id: `mov-adj-${Date.now()}-${cleanUpdated.id}`,
+        productId: cleanUpdated.id,
+        productName: cleanUpdated.name,
+        sku: cleanUpdated.sku,
+        type: "AJUSTE",
+        quantity: diff,
+        previousStock: prevProduct.physicalStock,
+        currentStock: cleanUpdated.physicalStock,
+        reason: `Ajuste de inventário via edição de produto (${prevProduct.physicalStock} → ${cleanUpdated.physicalStock} un)`,
+        operator: `${adminUser.name} (${adminUser.role})`,
+        date: new Date().toISOString(),
+      };
+      const nextMovements = [adjustMov, ...movementsRef.current];
+      setProducts(nextProducts);
+      setMovements(nextMovements);
+      persistSnapshot({ products: nextProducts, movements: nextMovements });
+      return;
+    }
+
     setProducts(nextProducts);
     persistSnapshot({ products: nextProducts });
   };
@@ -867,9 +940,99 @@ export function BiaMakesProvider({ children }: { children: React.ReactNode }) {
   };
 
   const importProducts = (imported: Product[]) => {
-    const nextProducts = [...imported, ...productsRef.current];
-    setProducts(nextProducts);
-    persistSnapshot({ products: nextProducts });
+    const currentCatalog = [...productsRef.current];
+    const newMovements: StockMovement[] = [];
+    const nowIso = new Date().toISOString();
+    const operatorLabel = `${adminUser.name} (${adminUser.role})`;
+
+    imported.forEach((imp, idx) => {
+      const cleanSku = imp.sku.trim().toLowerCase();
+      const existingIdx = currentCatalog.findIndex(
+        (p) => p.sku.trim().toLowerCase() === cleanSku
+      );
+
+      if (existingIdx !== -1) {
+        const existing = currentCatalog[existingIdx];
+        const prevStock = existing.physicalStock;
+        const nextStock = Math.max(0, Number(imp.physicalStock) || 0);
+
+        const mergedImages =
+          imp.images && imp.images.length > 0 && imp.images[0] !== "/logo.jpg"
+            ? imp.images
+            : existing.images?.length > 0
+              ? existing.images
+              : ["/logo.jpg"];
+
+        const updatedProd: Product = {
+          ...existing,
+          ...imp,
+          id: existing.id,
+          sku: existing.sku,
+          physicalStock: nextStock,
+          reservedStock: 0,
+          images: mergedImages,
+          variations:
+            imp.variations && imp.variations.length > 0
+              ? imp.variations
+              : existing.variations || [],
+          socialLinks: existing.socialLinks || imp.socialLinks,
+          tags: existing.tags || imp.tags,
+          rating: existing.rating ?? imp.rating ?? 5.0,
+          reviewsCount: existing.reviewsCount ?? imp.reviewsCount ?? 0,
+        };
+
+        currentCatalog[existingIdx] = updatedProd;
+
+        if (prevStock !== nextStock) {
+          newMovements.push({
+            id: `mov-imp-adj-${Date.now()}-${idx}-${existing.id}`,
+            productId: existing.id,
+            productName: updatedProd.name,
+            sku: updatedProd.sku,
+            type: "AJUSTE",
+            quantity: nextStock - prevStock,
+            previousStock: prevStock,
+            currentStock: nextStock,
+            reason: `Atualização via planilha CSV (${prevStock} → ${nextStock} un)`,
+            operator: operatorLabel,
+            date: nowIso,
+          });
+        }
+      } else {
+        const newProd: Product = {
+          ...imp,
+          reservedStock: 0,
+          images:
+            imp.images && imp.images.length > 0 ? imp.images : ["/logo.jpg"],
+        };
+        currentCatalog.unshift(newProd);
+
+        newMovements.push({
+          id: `mov-imp-in-${Date.now()}-${idx}-${newProd.id}`,
+          productId: newProd.id,
+          productName: newProd.name,
+          sku: newProd.sku,
+          type: "ENTRADA",
+          quantity: newProd.physicalStock,
+          previousStock: 0,
+          currentStock: newProd.physicalStock,
+          reason: "Carga inicial via importação de planilha CSV",
+          operator: operatorLabel,
+          date: nowIso,
+        });
+      }
+    });
+
+    const nextMovements =
+      newMovements.length > 0
+        ? [...newMovements, ...movementsRef.current]
+        : movementsRef.current;
+
+    setProducts(currentCatalog);
+    if (newMovements.length > 0) {
+      setMovements(nextMovements);
+    }
+    persistSnapshot({ products: currentCatalog, movements: nextMovements });
   };
 
   const addMovement = (newMovement: StockMovement) => {
